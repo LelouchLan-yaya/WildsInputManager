@@ -1,0 +1,205 @@
+using System;
+using System.Linq;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+using System.Windows.Media.Animation;
+using WildsUI;
+
+public sealed partial class Manager {
+    Button turnButton;
+    ComboBox tourIndex;
+    ScrollViewer sideViewport;
+    double savedSideOffset,savedRowOffset;
+    string savedPage;
+    // Keep the target, language key and instruction together. A jump from
+    // the contents menu must behave like advancing one page at a time.
+    sealed class Lesson {
+        public readonly string phase,title,body;
+        public readonly FrameworkElement target;
+        public Lesson(string group,string label,FrameworkElement control,string copy){
+            phase=group;title=label;target=control;body=copy;
+        }
+    }
+    ComboBox practice;
+    Lesson[] Lessons(){
+        var check=conflict.Visibility==Visibility.Visible?(FrameworkElement)conflict:entries[0];
+        return new[]{
+            new Lesson("tourPrep","gameVersion",(FrameworkElement)editionButtons[0].Parent,T("tourIntro")+"\n"+T("tourGame")),
+            new Lesson("tourPrep","language",languages,T("tourLang")),
+            new Lesson("tourPrep","device",device,T("iconTip")+" "+T("step1")),
+            new Lesson("tourPrep","gameManage",manageGame,T("guidePick")),
+            new Lesson("tourPrep","enable",enable,T("tourToggle")),
+            new Lesson("tourBasic","presets",(FrameworkElement)presets[1].Parent,T("tourPreset")+"\n"+NewHint()),
+            new Lesson("tourBasic","button",entries[0],T("tourTry")),
+            new Lesson("tourBasic","tourCheck",check,T("tourConflict")+" "+T("conditionalHint")),
+            new Lesson("tourBasic","save",apply,T("tourSave")),
+            new Lesson("tourMore","advanced",tabButtons["combat"],T("tourAdvanced")),
+            new Lesson("tourMore","weapon",selectWeapon,T("tourWeapon")),
+            new Lesson("tourMore","combo",first.Parent as FrameworkElement,T("tip")),
+            new Lesson("tourMore","chord",chord,T("chordHelp")+"\n"+T("demoNote")),
+            new Lesson("tourMore","direction",turnButton,T("dirHelp")),
+            new Lesson("tourMore","advancedFilter",turnButton,T("tourFilter")),
+            new Lesson("tourMore","resume",turnButton,T("tourDemo")+" "+T("pctHelp")),
+            new Lesson("tourMore","learnTurns",turnButton,T("tourLearn")),
+            new Lesson("tourManage","profiles",potion,T("shelf")),
+            new Lesson("tourManage","rename",potion,T("tourFiles")),
+            new Lesson("tourManage","motion",motion,T("tourMotion"))
+        };
+    }
+    // These controls have no binding to the user's data, including unsaved edits.
+    DockPanel DemoSlider(bool buffer){
+        var demo=new DockPanel{Margin=new Thickness(17,7,17,7),VerticalAlignment=VerticalAlignment.Center};
+        var readout=Tone(buffer?"40 ms":"100%",18,"Glow");
+        readout.Width=84;readout.TextAlignment=TextAlignment.Right;readout.FlowDirection=FlowDirection.LeftToRight;Right(demo,readout);
+        var sample=new Slider{Name=buffer?"BufferDemo":"TourDemo",Minimum=buffer?10:1,Maximum=100,Value=buffer?40:100,
+            TickFrequency=buffer?5:1,IsSnapToTickEnabled=true,IsMoveToPointEnabled=true,SmallChange=buffer?5:1,Height=42,
+            Template=(ControlTemplate)Resources["TurnSlider"],FlowDirection=FlowDirection.LeftToRight};
+        sample.ValueChanged+=(o,e)=>readout.Text=Math.Round(sample.Value)+(buffer?" ms":"%");
+        demo.Children.Add(sample);return demo;
+    }
+    FrameworkElement PracticeButton(){
+        var box=new DockPanel{VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(14,0,14,0)};
+        var keys=VisibleChoices(0);
+        practice=new ComboBox{Name="PracticeButton",Width=142,Height=40,FontSize=19,FontFamily=LegendFace(),
+            HorizontalContentAlignment=HorizontalAlignment.Center,FlowDirection=FlowDirection.LeftToRight,MaxDropDownHeight=230,
+            ItemsSource=keys.Select(k=>ChoiceName(k,false)).ToArray(),SelectedIndex=Array.IndexOf(keys,native[0])};
+        practice.PreviewMouseWheel+=(o,e)=>{if(!practice.IsDropDownOpen)e.Handled=true;};
+        practice.SetResourceReference(ComboBox.ForegroundProperty,"Glow");
+        System.Windows.Automation.AutomationProperties.SetName(practice,T("demoNote"));
+        Right(box,practice);
+        var name=Tone(NameOf(0),18,"Title");name.Margin=new Thickness(4,0,7,0);
+        name.TextWrapping=TextWrapping.NoWrap;name.FitWidth=true;box.Children.Add(name);return box;
+    }
+    // Magnify a single control once per step. A live VisualBrush otherwise
+    // invalidates the entire source tree on each animated frame.
+    static Brush TourSnapshot(FrameworkElement target){
+        var w=target.ActualWidth;var h=target.ActualHeight;
+        if(w<1||h<1)return null;
+        double ratio=Math.Min(380.0/w,72.0/h)*VisualTreeHelper.GetDpi(target).DpiScaleX*2;
+        int width=Math.Max(1,(int)Math.Round(w*ratio)),height=Math.Max(1,(int)Math.Round(h*ratio));
+        var shot=new RenderTargetBitmap(width,height,96,96,PixelFormats.Pbgra32);
+        var visual=new DrawingVisual();
+        try{
+            target.SetValue(GameLabel.ZoomSourceProperty,true);
+            target.UpdateLayout();
+            var source=new VisualBrush(target){Stretch=Stretch.Fill,AutoLayoutContent=false};
+            using(var dc=visual.RenderOpen())dc.DrawRectangle(source,null,new Rect(0,0,width,height));
+            shot.Render(visual);shot.Freeze();
+        }finally{target.ClearValue(GameLabel.ZoomSourceProperty);}
+        var image=new ImageBrush(shot){Stretch=Stretch.Uniform};
+        image.Freeze();return image;
+    }
+    void StopGuide(){
+        Remember("skip",never.IsChecked==true?"1":"0");
+        guideOpen=false;shell.IsHitTestVisible=true;shell.CacheMode=null;RefreshCrest();
+        SelectPage(savedPage);
+        sideViewport.ScrollToVerticalOffset(savedSideOffset);rowViewport.ScrollToVerticalOffset(savedRowOffset);
+        tourIndex=null;practice=null;
+    }
+    void Guide(){
+        if(guideOpen)return;
+        savedSideOffset=sideViewport.VerticalOffset;savedRowOffset=rowViewport.VerticalOffset;
+        savedPage=page;SelectPage("frequent");
+        light.Stop();guideOpen=true;RefreshCrest();
+        if(!sandbox)shell.CacheMode=new BitmapCache(1);
+        overlay.Children.Clear();shell.IsHitTestVisible=false;overlay.Visibility=Visibility.Visible;
+        KeyboardNavigation.SetTabNavigation(overlay,KeyboardNavigationMode.Cycle);
+        var field=new Canvas{IsHitTestVisible=false};
+        var mark=new Border{BorderThickness=new Thickness(1.5),CornerRadius=new CornerRadius(10),Background=ColorOf("#163FB791")};
+        mark.SetResourceReference(Border.BorderBrushProperty,"Glow");field.Children.Add(mark);overlay.Children.Add(field);
+        var p=new StackPanel{Margin=new Thickness(27,18,27,22)};
+        var head=new DockPanel();var close=Btn("close",HidePanel,false,false);close.FontSize=15;close.Padding=new Thickness(10,3,10,3);
+        close.VerticalAlignment=VerticalAlignment.Center;close.MinHeight=33;
+        Right(head,close);head.Children.Add(Sigil(blue,animate));head.Children.Add(Tone(T("tutorial"),22,"Title"));p.Children.Add(head);
+        var lessons=Lessons();
+        var step=Tone("",16,"Gold");step.Margin=new Thickness(3,4,3,0);p.Children.Add(step);
+        var progress=new Grid{Height=3,Margin=new Thickness(1,6,1,11)};
+        progress.SetResourceReference(Panel.BackgroundProperty,"Slot");
+        var fill=new Border{RenderTransformOrigin=new Point(0,.5)};
+        fill.SetResourceReference(Border.BackgroundProperty,"Glow");progress.Children.Add(fill);p.Children.Add(progress);
+        tourIndex=new ComboBox{Name="TourIndex",ItemsSource=lessons.Select((s,i)=>(i+1).ToString("D2")+" / "+lessons.Length+"    "+T(s.title)).ToArray(),
+            Height=39,MaxDropDownHeight=330,FontSize=17,HorizontalContentAlignment=HorizontalAlignment.Left};
+        tourIndex.PreviewMouseWheel+=(o,e)=>{if(!tourIndex.IsDropDownOpen)e.Handled=true;};
+        p.Children.Add(tourIndex);
+        var glass=new Grid{Height=86,Margin=new Thickness(1,12,1,11),ClipToBounds=true};
+        var rim=new Border{BorderThickness=new Thickness(1),CornerRadius=new CornerRadius(4)};
+        rim.SetResourceReference(Border.BorderBrushProperty,"Line");rim.SetResourceReference(Border.BackgroundProperty,"Slot");
+        glass.Children.Add(rim);
+        var zoom=new Border{Margin=new Thickness(11,7,11,7),IsHitTestVisible=false};glass.Children.Add(zoom);
+        System.Windows.Media.RenderOptions.SetBitmapScalingMode(zoom,BitmapScalingMode.HighQuality);
+        var preview=DemoSlider(false);var buffer=DemoSlider(true);var tryKey=PracticeButton();
+        glass.Children.Add(preview);glass.Children.Add(buffer);glass.Children.Add(tryKey);p.Children.Add(glass);
+        var info=Text("",17,"#FFFBEA");info.Margin=new Thickness(2,3,2,7);
+        var note=new ScrollViewer{Content=info,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,MaxHeight=155,MinHeight=78};
+        p.Children.Add(note);p.Children.Add(Filigree());
+        Unparent(never);never.Content=T("skip");never.FontSize=15;never.Margin=new Thickness(0,6,0,10);p.Children.Add(never);
+        var buttons=new System.Windows.Controls.Primitives.UniformGrid{Columns=2};
+        var back=Btn("prev",()=>{if(tourIndex.SelectedIndex>0)tourIndex.SelectedIndex--;},false,false);
+        var next=Btn("next",()=>{if(tourIndex.SelectedIndex==lessons.Length-1)HidePanel();else tourIndex.SelectedIndex++;},true,false);
+        foreach(var b in new[]{back,next}){b.MinHeight=37;b.Padding=new Thickness(5,4,5,4);buttons.Children.Add(b);}
+        p.Children.Add(buttons);
+        var begin=Btn("start",HidePanel,true,false);begin.Name="FinishBasics";begin.MinHeight=37;begin.Padding=new Thickness(5,4,5,4);p.Children.Add(begin);
+        var panel=Frame(new ScrollViewer{Content=p,VerticalScrollBarVisibility=ScrollBarVisibility.Auto},true);
+        panel.Width=464;panel.Margin=new Thickness(24,12,24,12);panel.VerticalAlignment=VerticalAlignment.Center;
+        overlay.Children.Add(panel);
+        FrameworkElement target=null;
+        Action position=()=>{
+            if(!guideOpen||target==null||overlay.ActualWidth<20||target.ActualWidth<1||!target.IsDescendantOf(screen))return;
+            var a=target.TranslatePoint(new Point(0,0),field);
+            var b=target.TranslatePoint(new Point(target.ActualWidth,target.ActualHeight),field);
+            double x=Math.Min(a.X,b.X),y=Math.Min(a.Y,b.Y);
+            double width=Math.Abs(b.X-a.X),height=Math.Abs(b.Y-a.Y);
+            Canvas.SetLeft(mark,Math.Round(x)-4);Canvas.SetTop(mark,Math.Round(y)-4);
+            mark.Width=Math.Round(width)+8;mark.Height=Math.Round(height)+8;
+            panel.HorizontalAlignment=x+width*.5<overlay.ActualWidth*.5?HorizontalAlignment.Right:HorizontalAlignment.Left;
+        };
+        Action refresh=()=>{
+            if(!guideOpen||target==null)return;
+            position();
+            zoom.Background=zoom.Visibility==Visibility.Visible?TourSnapshot(target):null;
+        };
+        field.SizeChanged+=(o,e)=>refresh();
+        tourIndex.SelectionChanged+=(o,e)=>{
+            int i=tourIndex.SelectedIndex;if(i<0)return;
+            var lesson=lessons[i];var title=lesson.title;
+            target=lesson.target;target.BringIntoView();
+            step.Text=T(lesson.phase);
+            info.Text=lesson.body;note.ScrollToTop();
+            back.IsEnabled=i>0;
+            next.Content=T(title=="save"?"tourMore":i==lessons.Length-1?"start":"next");
+            begin.Visibility=title=="save"?Visibility.Visible:Visibility.Collapsed;
+            fill.RenderTransform=new ScaleTransform((i+1.0)/lessons.Length,1);
+            preview.Visibility=title=="resume"?Visibility.Visible:Visibility.Collapsed;
+            buffer.Visibility=title=="chord"?Visibility.Visible:Visibility.Collapsed;
+            tryKey.Visibility=title=="button"?Visibility.Visible:Visibility.Collapsed;
+            zoom.Visibility=title=="resume"||title=="button"||title=="chord"?Visibility.Collapsed:Visibility.Visible;
+            screen.UpdateLayout();
+            refresh();
+            // BringIntoView scrolls asynchronously when the list is clipped.
+            if(IsLoaded)Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Loaded,position);
+            if(animate&&IsLoaded)glass.BeginAnimation(OpacityProperty,new DoubleAnimation(.48,1,TimeSpan.FromMilliseconds(140)));
+        };
+        tourIndex.SelectedIndex=0;next.Focus();
+    }
+    void TestTour(string dir){
+        languages.SelectedIndex=1;
+        var before=json.Serialize(data);bool pending=dirty;
+        Guide();
+        var lessons=Lessons();
+        if(lessons[8].title!="save"||lessons.Length!=20||lessons.Any(x=>x.target==null||x.target.Visibility!=Visibility.Visible))throw new Exception("guide targets");
+        for(int i=0;i<lessons.Length;i++){
+            tourIndex.SelectedIndex=i;screen.UpdateLayout();
+            string title=lessons[i].title;
+            if(title=="button")practice.SelectedIndex=Array.IndexOf(VisibleChoices(0),"R1");
+            if(title=="resume"||title=="chord")ControlsOf<Slider>(overlay).Single(s=>s.Name==(title=="resume"?"TourDemo":"BufferDemo")).Value=title=="resume"?42:85;
+            if(new[]{"button","save","chord","resume","gameVersion"}.Contains(title))RenderTest(dir,"tour-"+title);
+        }
+        tourIndex.SelectedIndex=8;
+        ControlsOf<Button>(overlay).Single(b=>b.Name=="FinishBasics").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        if(guideOpen||!shell.IsHitTestVisible||pending!=dirty||json.Serialize(data)!=before)throw new Exception("guide changed bindings");
+        SelectPage("combat");RenderTest(dir,"drawn");SelectPage("frequent");
+    }
+}

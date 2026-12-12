@@ -1,0 +1,4 @@
+# The installer compares the exact bytes of embedded scripts.
+* -text
+*.png binary
+*.gz binary

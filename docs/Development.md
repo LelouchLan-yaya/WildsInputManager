@@ -1,0 +1,26 @@
+# 构建与测试
+
+在 Windows x64 上，从仓库根目录使用 PowerShell 7 和 .NET Framework 4.8 构建。Lua 模拟测试使用带有 Lua 5.4 的 Python lupa 包。
+
+```powershell
+& .\src\build.ps1
+$checks = Join-Path $PWD ("dev\checks-" + [guid]::NewGuid().ToString("N"))
+& .\dist\WildsInputManager.exe --test $checks | Out-Null
+if ($LASTEXITCODE) { throw "UI test failed" }
+& .\dist\WildsInputManager.exe --proof "$checks-proof" | Out-Null
+if ($LASTEXITCODE) { throw "DPI test failed" }
+& .\dev\test_fonts.ps1
+python -X utf8 dev/test.py $checks
+python -X utf8 dev/test_direction.py
+& .\dev\bench_ui.ps1
+```
+
+- 构建脚本把两份 Lua、界面、字体设置、动作表和可选的框架压缩包嵌入 EXE。脚本路径和字节内容影响安装状态检查。
+- 测试在新目录中使用模拟的游戏目录。测试生成的 JSON 只用于回归检查，避免复制到实际游戏目录。
+- 字体检查覆盖 15 种语言。性能脚本测量界面线程的同步工作，详见[测试记录](../dev/Performance.md)。
+- [荒野](../荒野起手转向动作表.csv)和[凌越](../凌越起手转向动作表.csv)分别使用独立动作表。实测角度和连段参数含义不同。
+- `src/REFramework01240.gz` 是第三方二进制依赖。构建时只嵌入资源，不执行安装。来源、校验值和适配范围见[第三方说明](../dist/Third-party.md)。
+
+## 0.16.1
+
+复用按键分类和文字渲染结果，长列表按可见范围加载。保留字体三倍采样、阴影和导虫动效。脚本与 0.16.0 相同。

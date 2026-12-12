@@ -1,0 +1,258 @@
+using WildsUI;
+using System;
+using System.Windows;
+using System.Windows.Media;
+using System.Windows.Media.Effects;
+using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
+using System.Windows.Markup;
+using System.IO;
+using System.Linq;
+
+public sealed partial class Manager{
+    readonly CheckBox chord=new CheckBox();
+    readonly DockPanel chordLine=new DockPanel{Margin=new Thickness(12,0,2,0)};
+    readonly Slider chordDelay=new Slider{Minimum=10,Maximum=100,SmallChange=5,LargeChange=10,TickFrequency=5,
+        IsSnapToTickEnabled=true,Height=33,IsMoveToPointEnabled=true,FlowDirection=FlowDirection.LeftToRight};
+    readonly GameLabel chordValue=Tone("",17,"Glow");
+    void BuildChord(){
+        chordValue.Width=79;chordValue.TextAlignment=TextAlignment.Right;
+        chordValue.FlowDirection=FlowDirection.LeftToRight;
+        Right(chordLine,chordValue);
+        chordDelay.Template=(ControlTemplate)Resources["TurnSlider"];
+        chordLine.Children.Add(chordDelay);
+        translations.Add(()=>{
+            chord.Content=T("chord");
+            chord.ToolTip=Tip(T("chordHelp"));chordLine.ToolTip=Tip(T("chordHelp"));
+            System.Windows.Automation.AutomationProperties.SetName(chordDelay,T("chord")+" (ms)");
+        });
+        chord.Click+=(s,e)=>{
+            data.comboBuffer=chord.IsChecked==true;
+            UpdateView("changed");
+            if(data.comboBuffer)chordLine.BringIntoView();
+        };
+        chordDelay.ValueChanged+=(s,e)=>{
+            if(locked||data==null||!data.enabled||!data.comboBuffer)return;
+            int ms=(int)Math.Round(chordDelay.Value/5)*5;
+            if(ms==data.comboMs)return;
+            data.comboMs=ms;chordValue.Text="+"+ms+" ms";
+            dirty=true;Title=WindowTitle();SetNote(()=>T("changed"));
+        };
+    }
+    void SyncChord(){
+        chord.IsEnabled=data.enabled;
+        chord.IsChecked=data.comboBuffer;
+        chord.Opacity=data.enabled?1:.52;
+        chordLine.Visibility=data.enabled&&data.comboBuffer?Visibility.Visible:Visibility.Collapsed;
+        chordDelay.Value=data.comboMs;chordValue.Text="+"+data.comboMs+" ms";
+    }
+    readonly Button[] presets=new Button[2];
+    Button apply,potion;
+    ScrollViewer rowViewport;
+    readonly Border gutter=new Border{Width=0};
+    void AlignRows(){
+        if(rowViewport.ViewportWidth>0){
+            double width=Math.Max(0,rowViewport.ActualWidth-rowViewport.ViewportWidth);
+            if(Math.Abs(gutter.Width-width)>.01)gutter.Width=width;
+        }
+    }
+    static void DockTop(DockPanel p,UIElement child){DockPanel.SetDock(child,Dock.Top);p.Children.Add(child);}
+    static void Bottom(DockPanel p,UIElement child){DockPanel.SetDock(child,Dock.Bottom);p.Children.Add(child);}
+    ToolTip Tip(string content){
+        return new ToolTip{
+            Content=Text(content,16,"#FFFCE9"),MaxWidth=500,Padding=new Thickness(10,5,10,6),
+            Language=Language,FontFamily=FontFamily,FlowDirection=FlowDirection,
+            Background=(Brush)Resources["Solid"],BorderBrush=(Brush)Resources["Rim"]
+        };
+    }
+    GameLabel LabelText(string id,int size=15,string brush="Gold"){
+        var t=new GameLabel{FontSize=size,TextWrapping=TextWrapping.Wrap};translations.Add(()=>t.Text=T(id));
+        t.SetResourceReference(Control.ForegroundProperty,brush);return t;
+    }
+    const double HeaderHeight=36;
+    static void HeaderColumn(Grid header,GameLabel title,FrameworkElement control,double width){
+        int col=header.ColumnDefinitions.Count;
+        header.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(width+10)});
+        if(title!=null){
+            title.FontSize=16;title.Margin=new Thickness(7,0,5,5);
+            title.TextWrapping=TextWrapping.NoWrap;title.FitWidth=true;
+            Grid.SetColumn(title,col);header.Children.Add(title);
+        }
+        control.Height=HeaderHeight;control.Width=width;control.Margin=new Thickness(5,0,5,0);
+        Grid.SetColumn(control,col);Grid.SetRow(control,1);header.Children.Add(control);
+    }
+    void MakeWindow(string testDirectory){
+        using(var input=typeof(Manager).Assembly.GetManifestResourceStream("Skin.xaml"))Resources=(ResourceDictionary)XamlReader.Load(input);
+        FontSize=17; UseLayoutRounding=true;SnapsToDevicePixels=true;
+        TextOptions.SetTextFormattingMode(this,TextFormattingMode.Ideal);
+        TextOptions.SetTextRenderingMode(this,TextRenderingMode.Grayscale);
+        var area=SystemParameters.WorkArea;
+        WindowStartupLocation=WindowStartupLocation.CenterScreen;
+        Width=Math.Min(1180,area.Width);Height=Math.Min(870,area.Height);MinWidth=Math.Min(928,area.Width);MinHeight=Math.Min(620,area.Height);
+        home=Path.GetDirectoryName(preference);
+        animate=Option("motion","1")!="0";
+        motion.IsChecked=animate;never.IsChecked=Option("skip","0")=="1";
+        Palette(edition==1);
+        motion.Click+=(o,e)=>{animate=motion.IsChecked==true;light.Stop();sparks.Clear();UpdatePointer();RefreshCrest();RefreshGlass();Remember("motion",animate?"1":"0");};
+        Content=screen;Backdrop();
+        var outer=new DockPanel{Margin=new Thickness(23,5,23,6)};shell.Children.Add(outer);
+        var header=new DockPanel{MinHeight=100,Margin=new Thickness(12,0,12,1)};
+        DockTop(outer,header);
+        var controls=new Grid{VerticalAlignment=VerticalAlignment.Center};
+        controls.RowDefinitions.Add(new RowDefinition{Height=GridLength.Auto});
+        controls.RowDefinitions.Add(new RowDefinition{Height=new GridLength(HeaderHeight)});
+        EditionControls(controls);
+        languages.FontSize=17;languages.HorizontalContentAlignment=HorizontalAlignment.Left;Shine(languages);
+        HeaderColumn(controls,LabelText("language",16),languages,200);
+        var help=Btn("?",()=>Guide());help.Name="HelpButton";help.FontSize=20;help.Padding=new Thickness(0);
+        translations.Add(()=>help.ToolTip=Tip(T("tutorial")));HeaderColumn(controls,null,help,38);Right(header,controls);
+        logo.MaxWidth=202;logo.Height=99;logo.Stretch=Stretch.Uniform;logo.HorizontalAlignment=HorizontalAlignment.Left;
+        logo.Effect=new DropShadowEffect{BlurRadius=6,ShadowDepth=2};
+        header.Children.Add(logo);
+        // No separate command bar. Each action belongs to its panel.
+        var main=new DockPanel();outer.Children.Add(main);
+        var settings=new DockPanel();
+        var side=new StackPanel{Margin=new Thickness(24,13,24,6)};
+        var commands=new StackPanel{Margin=new Thickness(24,4,24,19)};
+        commands.Children.Add(Filigree());
+        apply=Btn("save",Store,true);
+        apply.MinHeight=44;apply.Padding=new Thickness(14,4,14,4);apply.Margin=new Thickness(0,5,0,2);apply.FontSize=19;
+        apply.SetResourceReference(Button.BorderBrushProperty,"Rim");
+        commands.Children.Add(apply);Bottom(settings,commands);
+        sideViewport=ScrollingList(side);settings.Children.Add(sideViewport);
+        var left=Frame(settings);
+        left.Width=304;main.Children.Add(left);
+        var padTitle=LabelText("device",19,"Title");padTitle.Margin=new Thickness(6,0,0,4);side.Children.Add(padTitle);
+        device=Btn("device",()=>DevicePanel(),false,false);
+        device.MinHeight=40;device.Margin=new Thickness(0,0,0,6);device.Padding=new Thickness(5,2,5,3);
+        device.SetResourceReference(Button.BorderBrushProperty,"Rim");side.Children.Add(device);
+        var label=LabelText("presets",19,"Title");label.Margin=new Thickness(6,3,0,6);side.Children.Add(label);
+        for(int i=0;i<2;i++){
+            int index=i;var rail=new DockPanel{Margin=new Thickness(0,0,0,7)};
+            var more=Btn("rename",()=>EditSlot(index),false,false);
+            more.Content="…";more.Width=40;more.Padding=new Thickness(0,0,0,5);more.FontSize=20;more.Margin=new Thickness(6,0,0,0);
+            translations.Add(()=>more.ToolTip=Tip(T("rename")+"   /   "+T("putSlot")));
+            Right(rail,more);
+            var b=Btn("presets",()=>UseSlot(index),false,false);
+            presets[i]=b;b.MinHeight=43;b.FontSize=18;b.Padding=new Thickness(9,4,9,5);b.Margin=new Thickness(0);
+            rail.Children.Add(b);side.Children.Add(rail);
+        }
+        var rule=Filigree();rule.Margin=new Thickness(6,4,6,4);side.Children.Add(rule);
+        var weaponLabel=LabelText("weapon",16);weaponLabel.Margin=new Thickness(5,0,0,4);
+        side.Children.Add(weaponLabel);
+        selectWeapon=Btn("common",WeaponPanel);selectWeapon.Name="chooseWeapon";selectWeapon.MinHeight=41;selectWeapon.Margin=new Thickness(4,0,4,4);
+        selectWeapon.Template=(ControlTemplate)Resources["WeaponAction"];side.Children.Add(selectWeapon);
+        turnButton=Btn("direction",DirectionPage);turnButton.MinHeight=39;turnButton.Margin=new Thickness(4,1,4,8);
+        turnButton.Padding=new Thickness(7,3,7,3);turnButton.SetResourceReference(Button.ForegroundProperty,"Title");side.Children.Add(turnButton);
+        var optionsRule=Filigree();optionsRule.Margin=new Thickness(6,5,6,4);side.Children.Add(optionsRule);
+        BuildChord();
+        foreach(var cb in new[]{enable,chord,motion}){
+            cb.Margin=new Thickness(7,8,0,3);cb.FontSize=17;side.Children.Add(cb);
+            if(cb==chord)side.Children.Add(chordLine);
+        }
+        translations.Add(()=>{enable.Content=T("enable");motion.Content=T("motion");});
+        translations.Add(()=>selectWeapon.ToolTip=Tip(T("hint")));
+        Resources["Alert"]=ColorOf("#FFB06F");
+        var table=new DockPanel{Margin=new Thickness(26,12,19,12)};main.Children.Add(Frame(table));
+        DockTop(table,tabs);
+        var band=Grad("#220B0C0E","#140B0C0E",0);band.GradientStops.Add(new GradientStop(C("#740D0B08"),.14));band.GradientStops.Add(new GradientStop(C("#790D0B08"),.93));
+        var head=new DockPanel{Background=band,Margin=new Thickness(0,0,0,2),MinHeight=32};
+        Right(head,gutter);Right(head,new Border{Width=7});
+        foreach(string field in new[]{"button","original"}){
+            var tx=LabelText(field,17,"Rim");tx.Name=field+"Heading";tx.TextAlignment=TextAlignment.Center;var divider=Grad("#00B6B2A1","#00B6B2A1");
+            divider.GradientStops.Add(new GradientStop(C("#92D4C8A4"),.5));
+            Right(head,new Border{Width=field=="button"?186:130,Padding=new Thickness(0,0,1,0),BorderThickness=new Thickness(1,0,0,0),BorderBrush=divider,Child=tx});
+        }
+        actionHeading.SetResourceReference(Control.ForegroundProperty,"Title");
+        actionHeading.Margin=new Thickness(34,0,0,0);head.Children.Add(actionHeading);DockTop(table,head);
+        var info=new StackPanel{Margin=new Thickness(0,0,0,7)};
+        Bottom(table,info);
+        info.Children.Add(Filigree());
+        var status=new DockPanel{Margin=new Thickness(9,2,11,0),MinHeight=48};
+        potion=Btn("profiles",()=>Library());
+        potion.Template=(ControlTemplate)Resources["LibraryAction"];
+        potion.Padding=new Thickness(8,2,7,2);potion.Margin=new Thickness(14,0,0,0);
+        potion.FontSize=17;potion.SetResourceReference(Button.ForegroundProperty,"Rim");
+        translations.Add(()=>System.Windows.Automation.AutomationProperties.SetName(potion,T("profiles")));
+        potion.Tag=crest;Right(status,potion);
+        conflict=Btn("detected",()=>ConflictWindow(problems,false));conflict.Foreground=ColorOf("#FFB979");
+        conflict.Padding=new Thickness(9,4,9,4);conflict.MaxWidth=188;conflict.Margin=new Thickness(4,0,0,0);
+        Right(status,conflict);
+        message.MaxLines=3;
+        message.Foreground=Brushes.White;message.FontSize=16;message.Margin=new Thickness(3,1,0,1);
+        status.Children.Add(message);info.Children.Add(status);
+        table.Children.Add(rowHost);
+        enable.Click+=(o,e)=>{data.enabled=enable.IsChecked==true;UpdateView("changed");};
+        PreviewKeyDown+=(o,e)=>{
+            if(e.Key==System.Windows.Input.Key.Escape&&overlay.IsVisible&&!libraryList.IsDropDownOpen&&(tourIndex==null||!tourIndex.IsDropDownOpen)&&(practice==null||!practice.IsDropDownOpen)){if(!initialDevice)HidePanel();e.Handled=true;}
+        };
+        if(testDirectory==null)Loaded+=(s,e)=>DeviceFirst(true);
+    }
+
+    static ScrollViewer ScrollingList(Panel content){
+        var list=new ScrollViewer{Content=content,VerticalScrollBarVisibility=ScrollBarVisibility.Auto};
+        EdgeFade(list);
+        return list;
+    }
+    // Keep the original pixel scrollbar. WPF only instantiates templates for
+    // the viewport and a small margin, while all bindings stay addressable.
+    ItemsControl LongList(out ScrollViewer viewport){
+        var list=new ItemsControl{
+            Name="Catalog",Template=(ControlTemplate)Resources["LongList"],
+            ItemsPanel=(ItemsPanelTemplate)Resources["LongRows"],Focusable=false
+        };
+        VirtualizingPanel.SetIsVirtualizing(list,true);
+        VirtualizingPanel.SetScrollUnit(list,ScrollUnit.Pixel);
+        VirtualizingPanel.SetCacheLength(list,new VirtualizationCacheLength(.35));
+        VirtualizingPanel.SetCacheLengthUnit(list,VirtualizationCacheLengthUnit.Page);
+        list.ApplyTemplate();
+        viewport=(ScrollViewer)list.Template.FindName("ListViewport",list);
+        EdgeFade(viewport);
+        return list;
+    }
+    static void EdgeFade(ScrollViewer list){
+        Action shadeEdge=()=>{
+            // Fade only the clipped edge of the viewport, never the scrollbar.
+            if(list.Template==null||VisualTreeHelper.GetChildrenCount(list)==0)return;
+            var presenter=list.Template.FindName("PART_ScrollContentPresenter",list) as ScrollContentPresenter;
+            if(presenter==null)return;
+            bool top=list.VerticalOffset>.5,bottom=list.ScrollableHeight-list.VerticalOffset>.5;
+            if(!top&&!bottom){presenter.OpacityMask=null;return;}
+            var fade=Grad(top?"#00FFFFFF":"#FFFFFFFF",bottom?"#00FFFFFF":"#FFFFFFFF");
+            double part=Math.Min(.25,22/Math.Max(1,list.ViewportHeight));
+            fade.GradientStops.Add(new GradientStop(Colors.White,part));
+            fade.GradientStops.Add(new GradientStop(Colors.White,1-part));fade.Freeze();
+            presenter.OpacityMask=fade;
+        };
+        list.ScrollChanged+=(s,e)=>shadeEdge();
+        list.SizeChanged+=(s,e)=>shadeEdge();
+    }
+    static Grid Filigree(){
+        var g=new Grid{Height=14,IsHitTestVisible=false};
+        var half=new StackPanel{VerticalAlignment=VerticalAlignment.Center};
+        foreach(double shift in new double[]{0,22}){
+            var stroke=new Border{Height=1,Margin=new Thickness(shift,0,shift,1),Opacity=shift==0?.82:.35};
+            stroke.SetResourceReference(Border.BackgroundProperty,"InkLine");
+            half.Children.Add(stroke);
+        }
+        g.Children.Add(half);
+        foreach(var dir in new[]{HorizontalAlignment.Left,HorizontalAlignment.Right}){
+            var end=Shape("M0 7 L5 2 10 7 5 12Z M3 7 L5 5 7 7 5 9Z M11 7 L21 3 18 7 21 11Z M24 5 L28 2 46 2 42 5Z M49 2 H63 L60 4 H46Z","InkLine");
+            end.HorizontalAlignment=dir;end.RenderTransformOrigin=new Point(.5,.5);
+            if(dir==HorizontalAlignment.Right)end.RenderTransform=new ScaleTransform(-1,1);
+            g.Children.Add(end);
+        }
+        var emblem=Shape("M0 7 L15 5 20 7 15 9Z M15 7 L24 0 20 5 18 7 20 9 24 14Z M21 7 L29 0 37 7 29 14Z M24 7 L29 3 34 7 29 11Z M38 7 L43 5 58 7 43 9Z M43 7 L34 0 38 5 40 7 38 9 34 14Z","InkLine");
+        emblem.HorizontalAlignment=HorizontalAlignment.Center;
+        g.Children.Add(emblem);
+        var seed=Shape("M0 7 L3 4 6 7 3 10Z","Gold");
+        seed.HorizontalAlignment=HorizontalAlignment.Center;g.Children.Add(seed);
+        return g;
+    }
+    void FitRows(){
+        if(rowViewport==null||rows==null||rows.Count==0)return;
+        double dpi=VisualTreeHelper.GetDpi(screen).DpiScaleY;
+        double fit=Math.Max(39,Math.Min(54,Math.Floor((rowViewport.ActualHeight-3)*dpi/rows.Count)/dpi));
+        foreach(Border row in rows)if(row.Tag is int&&row.MinHeight!=fit)row.MinHeight=fit;
+    }
+}

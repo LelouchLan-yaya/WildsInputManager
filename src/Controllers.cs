@@ -1,0 +1,147 @@
+using System;
+using System.IO;
+using System.Linq;
+using System.Collections.Generic;
+using System.Windows;
+using System.Windows.Media;
+using System.Windows.Controls;
+using WildsUI;
+public sealed partial class Manager {
+    // Existing layouts use 0=PS, 1=XInput and 2=Switch. The game numbers the
+    // icon families in a different order. Never reinterpret old profile IDs.
+    static readonly int[] byType={1,4,0,3,2};
+    static readonly string[] deviceNames={"DualSense","Xbox One / Series","Switch Pro","DUALSHOCK 4","Xbox 360"};
+    // SHARE is the player-facing legend on both PS controllers. CREATE is
+    // still the physical-code token understood by existing profiles and Lua.
+    const string PsShare="SHARE";
+    static readonly string[] auxNames={PsShare,"View","−",PsShare,"Back"};
+    static readonly string[] deviceHints={PsShare+"  ·  Options","View  ·  Menu","−  ·  +     L / R / ZL / ZR",PsShare+"  ·  Options","Back  ·  Start"};
+    static readonly string[][] labels={
+        "△ ○ □ × R1 L1 R2 L2 L3 R3 ↑ ↓ ← →".Split(' '),
+        "Y B X A RB LB RT LT LS RS ↑ ↓ ← →".Split(' '),
+        "X A Y B R L ZR ZL LS RS ↑ ↓ ← →".Split(' '),
+        "△ ○ □ × R1 L1 R2 L2 L3 R3 ↑ ↓ ← →".Split(' '),
+        "Y B X A RB LB RT LT LSB RSB ↑ ↓ ← →".Split(' ')
+    };
+    static bool HasTouch(int s){return s==0||s==3;}
+    static int IconType(int s){return Array.IndexOf(byType,s)+1;}
+    string ChoiceName(string code,bool compact){
+        string text=KeyLabel(code);
+        if(compact&&code=="TOUCH")return T("padShort");
+        if(code=="BOTH"&&HasTouch(data.style)&&(compact||locale=="ru"||locale=="pl"))
+            return PsShare+" / "+T("padShort");
+        return text;
+    }
+    string[] VisibleChoices(int id){
+        return HasTouch(data.style)?Choices(id):Choices(id).Where(k=>k!="TOUCH"&&(k!="CREATE"||native[id]!="BOTH")).ToArray();
+    }
+    string ViewBinding(int id,string code){
+        return !HasTouch(data.style)&&native[id]=="BOTH"&&code=="CREATE"?"BOTH":code;
+    }
+    static bool NeedsConversion(Layout l){
+        return l.share || (l.actions!=null && l.actions.ContainsValue("TOUCH")) ||
+            (l.weapons!=null && l.weapons.Values.Any(w=>w.ContainsValue("TOUCH")));
+    }
+    static void ConvertButtons(Layout l){
+        if(l.share){
+            // Represent the right face button using the same per-action
+            // overrides as the advanced editor. Leave the map on its native key.
+            var plan=Preset(null);
+            foreach(int id in RealActions().Where(Writable)){
+                string code=Effective(l,id);
+                if(id==14&&code=="CREATE")code="E";
+                if(code=="TOUCH")code=native[id]=="BOTH"?"BOTH":"CREATE";
+                Assign(plan,id,code,-1);
+            }
+            l.bindings=plan.bindings;l.share=false;l.actions=plan.actions;l.schema=2;
+            if(l.weapons==null)l.weapons=new Dictionary<string,Dictionary<string,string>>();
+        }
+        Action<Dictionary<string,string>> replace=map=>{
+            if(map==null)return;
+            foreach(string name in map.Keys.ToArray()){
+                if(map[name]=="TOUCH")map[name]=native[Array.IndexOf(actionIds,name)]=="BOTH"?"BOTH":"CREATE";
+            }
+        };
+        replace(l.actions);
+        if(l.weapons!=null)foreach(var w in l.weapons.Values)replace(w);
+    }
+    string DeviceKey{get{return "device-"+appIds[edition];}}
+    bool initialDevice;
+    Button device;
+    ButtonSlot captionSlot;
+    string captionLocale;
+    void DeviceCaption(){
+        LoadSlots();
+        if(captionSlot==slots[0]&&captionLocale==locale)return;
+        captionSlot=slots[0];captionLocale=locale;
+        device.Content=IconType(data.style)+"   ·   "+deviceNames[data.style];
+        device.ToolTip=Tip(deviceHints[data.style]+"\n"+T("iconTip"));
+        for(int i=0;i<2;i++){
+            var b=presets[i];var plan=templates[i];
+            b.Content=SlotName(i);
+            b.ToolTip=Tip(SlotName(i)+"\n"+T("combo")+"  "+KeyText(KeyLabel(Effective(plan,0))+" + "+KeyLabel(Effective(plan,1)))+
+                "\n"+T("wheel")+"  "+KeyLabel(Effective(plan,14))+"     "+T("map")+"  "+KeyLabel(Effective(plan,34)));
+        }
+    }
+    void DeviceFirst(bool start){
+        if(Option(DeviceKey,"")!=data.style.ToString()||(!HasTouch(data.style)&&NeedsConversion(data)))DevicePanel(true,start);
+        else if(start&&never.IsChecked!=true)Guide();
+    }
+    bool Adapt(Layout l,int s){
+        if(!HasTouch(s)&&NeedsConversion(l)){
+            var next=json.Deserialize<Layout>(json.Serialize(l));
+            ConvertButtons(next);
+            Func<int,string> legend=id=>{
+                var b=Effective(next,id);
+                return b=="CREATE"||b=="BOTH"?auxNames[s]:key.Contains(b)?labels[s][Array.IndexOf(key,b)]:b;
+            };
+            string text=T("padConvert")+"\n\n"+T("wheel")+"   →   "+legend(14)+"\n"+T("map")+"   →   "+legend(34)+"\n"+T("toggle")+"   →   "+legend(10);
+            if(Effective(next,14)=="E")text+="\n\n"+T("wheelRisk");
+            if(!sandbox&&MessageBox.Show(this,text,deviceNames[s],MessageBoxButton.OKCancel,MessageBoxImage.Question,MessageBoxResult.Cancel)!=MessageBoxResult.OK)return false;
+            ConvertButtons(l);
+        }
+        else if(!HasTouch(l.style)&&HasTouch(s)&&MatchButtons(l,NewButtons(l.style),-1)){
+            var original=Preset("CREATE");l.share=true;l.bindings=original.bindings;l.actions=null;
+            l.schema=l.weapons!=null&&l.weapons.Count>0?2:1;if(l.schema==2)l.actions=new Dictionary<string,string>();
+        }
+        l.style=s;return true;
+    }
+    void DevicePanel(bool required=false,bool start=false){
+        initialDevice=required;
+        var p=PanelBase("device");
+        var tip=Text(T("iconTip"),16,"#FFFAEB");tip.Margin=new Thickness(2,1,0,9);p.Children.Add(tip);
+        Button current=null;
+        foreach(int number in byType){
+            int s=number;
+            var b=Btn("device",()=>{
+                bool changed=data.style!=s||!HasTouch(s)&&NeedsConversion(data);
+                if(!Adapt(data,s))return;
+                Remember(DeviceKey,s.ToString());initialDevice=false;
+                HidePanel();UpdateView(changed?"changed":"tip",changed);
+                if(start&&never.IsChecked!=true)Guide();
+            },false,false);
+            b.Name="Device"+IconType(s);
+            b.Template=(ControlTemplate)Resources["DeviceChoice"];
+            b.Margin=new Thickness(0,1,0,5);b.Padding=new Thickness(13,4,13,4);
+            b.SetResourceReference(Button.BorderBrushProperty,s==data.style?"Glow":"Line");
+            b.SetResourceReference(Button.BackgroundProperty,s==data.style?"Hot":"Btn");
+            if(s==data.style)current=b;
+            var block=new StackPanel{FlowDirection=FlowDirection.LeftToRight};
+            var head=new DockPanel();
+            var hint=Text(deviceHints[s],15,"#FFDE95");hint.Margin=new Thickness(4,0,0,0);Right(head,hint);
+            var title=Text(T("iconType")+" "+IconType(s)+"   ·   "+deviceNames[s],18,"#FFFFFF");
+            head.Children.Add(title);block.Children.Add(head);
+            var strip=Line();strip.Margin=new Thickness(0,1,0,0);
+            foreach(int slot in new[]{0,1,2,3,10,9,8,4,5,6,7}){
+                var keyArt=new Image{Source=PadSymbol(s,slot),Width=37,Height=37,Margin=new Thickness(0,0,5,0)};
+                strip.Children.Add(keyArt);
+            }
+            block.Children.Add(strip);
+            b.Content=block;
+            System.Windows.Automation.AutomationProperties.SetName(b,title.Text+" "+hint.Text);
+            p.Children.Add(b);
+        }
+        if(!required)p.Children.Add(Btn("cancel",HidePanel,false,false));
+        PanelFor(p,false,current,true);
+    }
+}
