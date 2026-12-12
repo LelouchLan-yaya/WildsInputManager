@@ -1,4 +1,4 @@
-# Wilds Input Manager · 0.16.2 local preview
+# Wilds Input Manager · 0.16.2
 
 A community-made controller editor for Monster Hunter Wilds and Ascendance on Windows x64 with .NET Framework 4.8. The two games keep separate settings. The editor does not need to stay open during play.
 

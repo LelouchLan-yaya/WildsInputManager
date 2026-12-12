@@ -19,19 +19,22 @@
 | 只改拔刀后的输入 | 在「拔刀后」按动作选键。原版已经共用的按键会保留共用关系 |
 | 切换武器时自动换键 | 先设置「通用」，再选武器，只改有差异的动作。支持全部 14 种武器 |
 | 两个攻击键按不齐 | 打开「优化组合键出招」。从 40 毫秒试起，单按觉得慢就调低 |
+| 从奔跑滑到回避 | 开启「飞扑宽限」，收刀后背向怪物奔跑，保持方向滑到回避键。可从 120 毫秒试起 |
 | 集中时用左摇杆调整起手方向 | 打开「出招方向修正」，勾选招式并调整准星恢复时机。默认关闭 |
 | 分享整套布局 | 从右下角「配置库」另存为 JSON。可导入、改名或更换存放目录 |
 
 <details>
-<summary>查看《凌越》与太刀出招方向修正示例</summary>
+<summary>查看《凌越》与铳枪增幅方向修正示例</summary>
 
-![凌越的独立配置和增幅分类](docs/images/ascendance.png)
+![凌越的手柄布局和飞扑宽限](docs/images/ascendance.png)
 
-![太刀示例，手动勾选看破斩与特殊纳刀后，准星在动作结束时接管](docs/images/focus.png)
+![铳枪的 15 个增幅阶段可以逐项设置，实验功能默认关闭](docs/images/focus.png)
 
 </details>
 
 ## 安装
+
+**从 0.16.1 升级**时，请先退出游戏和管理器，替换 EXE，再到「游戏管理」为每款游戏更新两份 Lua 脚本。原配置与可用的 REFramework 可以保留。
 
 需要 Windows x64、.NET Framework 4.8 和 Steam 版游戏。界面支持 15 种语言，提供五套手柄图标。仅修改手柄输入。
 
@@ -45,12 +48,14 @@
 ## 兼容性与反馈
 
 - 两款游戏的配置和招式记录分别保存。安装前请看[已测试版本与第三方说明](dist/Third-party.md)。程序未签名。
-- 公开版 0.16.1 的部分增幅阶段只读。0.16.2 本地预览开放了 204 个增幅阶段，并加入可选飞扑宽限。新增转向和飞扑只经过离线测试。详见[采集说明](docs/Turn-parameters.md)。
+- 0.16.2 支持分别设置《凌越》的 204 个增幅阶段。其中 186 个标为「实验」，游戏可能忽略或覆盖转向请求。新增转向和飞扑宽限仅通过离线测试，默认关闭。详见[采集说明](docs/Turn-parameters.md)。
 - [提交反馈](https://github.com/LelouchLan-yaya/WildsInputManager/issues) 时请附游戏版本、手柄型号、武器、原键和目标键，以及复现步骤。请遮住截图中的账户信息和私人路径。
 
 ## English
 
 Remap controller actions for **Monster Hunter Wilds** and **Ascendance** while keeping menu navigation intact. Set a shared layout, override it per weapon and switch automatically when you equip a different weapon. Save changes while playing, adjust the two-button input window, or choose when Focus Mode regains control of your facing.
+
+Upgrading to 0.16.2? Close the game and editor, replace the EXE and update both Lua scripts for each game. Dive grace and experimental turn stages are off by default and have only been tested offline.
 
 [Download the Unified ZIP](https://github.com/LelouchLan-yaya/WildsInputManager/releases/latest) · [Installation and controls](dist/Quick-start.md) · [Compatibility](dist/Third-party.md)
 
