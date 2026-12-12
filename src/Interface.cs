@@ -40,11 +40,48 @@ public sealed partial class Manager{
         };
     }
     void SyncChord(){
+        SyncDive();
         chord.IsEnabled=data.enabled;
         chord.IsChecked=data.comboBuffer;
         chord.Opacity=data.enabled?1:.52;
         chordLine.Visibility=data.enabled&&data.comboBuffer?Visibility.Visible:Visibility.Collapsed;
         chordDelay.Value=data.comboMs;chordValue.Text="+"+data.comboMs+" ms";
+    }
+    readonly CheckBox dive=new CheckBox();
+    readonly DockPanel diveLine=new DockPanel{Margin=new Thickness(12,0,2,0)};
+    readonly Slider diveDelay=new Slider{Minimum=30,Maximum=250,SmallChange=10,LargeChange=30,TickFrequency=10,
+        IsSnapToTickEnabled=true,Height=33,IsMoveToPointEnabled=true,FlowDirection=FlowDirection.LeftToRight};
+    readonly GameLabel diveValue=Tone("",17,"Glow");
+    void BuildDive(){
+        diveValue.Width=79;diveValue.TextAlignment=TextAlignment.Right;
+        diveValue.FlowDirection=FlowDirection.LeftToRight;
+        Right(diveLine,diveValue);
+        diveDelay.Template=(ControlTemplate)Resources["TurnSlider"];
+        diveLine.Children.Add(diveDelay);
+        translations.Add(()=>{
+            dive.Content=T("dive");
+            dive.ToolTip=Tip(T("diveHelp"));diveLine.ToolTip=Tip(T("diveHelp"));
+            System.Windows.Automation.AutomationProperties.SetName(diveDelay,T("dive")+" (ms)");
+        });
+        dive.Click+=(s,e)=>{
+            data.diveGrace=dive.IsChecked==true;
+            UpdateView("changed");
+            if(data.diveGrace)diveLine.BringIntoView();
+        };
+        diveDelay.ValueChanged+=(s,e)=>{
+            if(locked||data==null||!data.enabled||!data.diveGrace)return;
+            int ms=(int)Math.Round(diveDelay.Value/10)*10;
+            if(ms==data.diveMs)return;
+            data.diveMs=ms;diveValue.Text=ms+" ms";
+            dirty=true;Title=WindowTitle();SetNote(()=>T("changed"));
+        };
+    }
+    void SyncDive(){
+        dive.IsEnabled=data.enabled;
+        dive.IsChecked=data.diveGrace;
+        dive.Opacity=data.enabled?1:.52;
+        diveLine.Visibility=data.enabled&&data.diveGrace?Visibility.Visible:Visibility.Collapsed;
+        diveDelay.Value=data.diveMs;diveValue.Text=data.diveMs+" ms";
     }
     readonly Button[] presets=new Button[2];
     Button apply,potion;
@@ -144,11 +181,12 @@ public sealed partial class Manager{
         selectWeapon.Template=(ControlTemplate)Resources["WeaponAction"];side.Children.Add(selectWeapon);
         turnButton=Btn("direction",DirectionPage);turnButton.MinHeight=39;turnButton.Margin=new Thickness(4,1,4,8);
         turnButton.Padding=new Thickness(7,3,7,3);turnButton.SetResourceReference(Button.ForegroundProperty,"Title");side.Children.Add(turnButton);
-        var optionsRule=Filigree();optionsRule.Margin=new Thickness(6,5,6,4);side.Children.Add(optionsRule);
-        BuildChord();
-        foreach(var cb in new[]{enable,chord,motion}){
-            cb.Margin=new Thickness(7,8,0,3);cb.FontSize=17;side.Children.Add(cb);
+        var optionsRule=Filigree();optionsRule.Margin=new Thickness(6,2,6,2);side.Children.Add(optionsRule);
+        BuildChord();BuildDive();
+        foreach(var cb in new[]{enable,chord,dive,motion}){
+            cb.Margin=new Thickness(7,5,0,1);cb.FontSize=17;side.Children.Add(cb);
             if(cb==chord)side.Children.Add(chordLine);
+            if(cb==dive)side.Children.Add(diveLine);
         }
         translations.Add(()=>{enable.Content=T("enable");motion.Content=T("motion");});
         translations.Add(()=>selectWeapon.ToolTip=Tip(T("hint")));

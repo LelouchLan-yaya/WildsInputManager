@@ -1,15 +1,16 @@
-# Wilds Input Manager · 0.16.1
+# Wilds Input Manager · 0.16.2 local preview
 
 A community-made controller editor for Monster Hunter Wilds and Ascendance on Windows x64 with .NET Framework 4.8. The two games keep separate settings. The editor does not need to stay open during play.
 
-Upgrading from 0.16.0? Close the editor and replace the EXE. Keep your scripts, framework and profiles.
+Close the game and editor, replace the EXE and update both Lua scripts for each game. Keep your profiles and working framework.
 
 1. Extract the archive to a writable folder. Start **WildsInputManager.exe** and choose your controller. Match the numbered icon style in the game. Clear external button swaps first.
 2. Select **Wilds** or **Ascendance**. Open **Manage game** and check the installation path. If needed, locate the correct MonsterHunterWilds.exe. Close the game before installing anything.
 3. If you already have a working REFramework, you can keep it. Otherwise, use **Install or repair REFramework 01240** to install the bundled unofficial build. Check the displayed game and confirm. See [Third-party.md](Third-party.md) for the tested builds, license and checksum.
 4. Click **Install or update scripts** if offered. The editor installs its two Lua scripts separately. Pick a preset, review any conflicts and save. Launch the game through Steam.
-5. **?** reopens the guide. Try a binding in step 7. Stop after step 9 or continue to the buffer and turn demos in steps 13 and 16. Practice leaves your settings unchanged. **New** uses the shoulder buttons for attacks. Hold **SHARE** on either PlayStation layout for the radial menu. On controllers without a touch pad, hold the right face button instead. The two editable presets are separate from the profile library.
-6. Only moves with a measured initial turn of at least 30° appear in the recommended list. They are off by default. Use the advanced filter to see all recorded moves. The training option records further observations for the selected game.
+5. **?** reopens the guide. Try a binding in step 7. Stop after step 9 or continue to the input and direction examples. Practice leaves your settings unchanged. **New** uses the shoulder buttons for attacks. Hold **SHARE** on either PlayStation layout for the radial menu. On controllers without a touch pad, hold the right face button instead. The two editable presets are separate from the profile library.
+6. The full list opens first. The 30° filter uses the displayed stage or combo parameter. Neither predicts the maximum initial turn. In Ascendance, use Boost to see all 204 stages. Experimental rows request one native stick turn on entry. Some stages may reject or override it.
+7. **Dive grace** is off by default. With your weapon sheathed, sprint away from the monster. Keep the stick in that direction while sliding from Sprint to Evade. Sprint stays held briefly after release even without an evade. Start with 120 ms and adjust between 30 and 250 ms. The game checks whether a dive is possible. Dive grace and the extra turn stages have offline tests only.
 
 ## Change bindings while playing
 

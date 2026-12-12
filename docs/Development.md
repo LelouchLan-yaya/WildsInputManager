@@ -3,6 +3,7 @@
 在 Windows x64 上，从仓库根目录使用 PowerShell 7 和 .NET Framework 4.8 构建。Lua 模拟测试使用带有 Lua 5.4 的 Python lupa 包。
 
 ```powershell
+python dev/compile_stages.py --check
 & .\src\build.ps1
 $checks = Join-Path $PWD ("dev\checks-" + [guid]::NewGuid().ToString("N"))
 & .\dist\WildsInputManager.exe --test $checks | Out-Null
@@ -24,3 +25,7 @@ python -X utf8 dev/test_direction.py
 ## 0.16.1
 
 复用按键分类和文字渲染结果，长列表按可见范围加载。保留字体三倍采样、阴影和导虫动效。脚本与 0.16.0 相同。
+
+## 0.16.2 本地预览
+
+编辑 src/StageTurns.json 后运行 python dev/compile_stages.py，再构建程序。该工具按游戏和动作槽位生成 Lua 选择表。附带的两份 CSV 保存了完整的读取结果，见[参数说明](Turn-parameters.md)。新增功能尚未逐招验证。

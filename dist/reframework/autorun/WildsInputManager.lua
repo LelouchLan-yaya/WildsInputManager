@@ -1,7 +1,7 @@
 -- Wilds Input Manager | REFramework Lua 5.4
 -- All changes are transient, on the game's update thread. Never edit UI / keyboard tables.
 local file="WildsInputManager"
-local status={state="waiting",version="0.16.0",comboMs=0}
+local status={state="waiting",version="0.16.2",comboMs=0,diveMs=0}
 local function report(s,note)
     status.state=s
     status.note=note or ""
@@ -48,6 +48,9 @@ local function parse(c)
     end
     assert((c.schema==1 or c.schema==2) and type(c.enabled)=="boolean" and type(c.share)=="boolean","invalid config")
     assert(c.comboBuffer==nil or type(c.comboBuffer)=="boolean","invalid buffer flag")
+    assert(c.diveGrace==nil or type(c.diveGrace)=="boolean","invalid dive flag")
+    if c.diveMs==nil then c.diveMs=120 end
+    assert(type(c.diveMs)=="number" and c.diveMs>=30 and c.diveMs<=250 and c.diveMs%10==0,"invalid dive window")
     if c.comboMs==nil then c.comboMs=40 end
     assert(type(c.comboMs)=="number" and c.comboMs>=10 and c.comboMs<=100 and c.comboMs%5==0,"invalid extra delay")
     if c.schema==2 then
@@ -383,10 +386,10 @@ end
 -- Hold one virtual pad edge until the other normal attack arrives, the
 -- button is released, or the window expires. Only the local pad's *copy*
 -- is changed, and only inside the native merge call. No action cancellation.
-local installed,pending=false,nil
+local installed,pending,sprint=false,nil,nil
 local function bufferFailure(err)
-    pending=nil
-    status.comboMs=0
+    pending,sprint=nil,nil
+    status.comboMs,status.diveMs=0,0
     status.bufferError=tostring(err)
     report(status.state,status.note)
 end
@@ -402,8 +405,9 @@ local function restoreEdge(s)
     if problem then error(problem) end
 end
 local function override(s,k,state,analog)
-    local on=state=="press"
-    local fields={_On=on,_OnTrigger=on,_OffTrigger=state=="release",
+    local trigger=state=="press"
+    local on=trigger or state=="hold"
+    local fields={_On=on,_OnTrigger=trigger,_OffTrigger=state=="release",
                   _RawOn=on,_Repeat=false,_AnalogValue=on and analog or 0}
     local saved={}
     for name,value in pairs(fields) do
@@ -413,7 +417,51 @@ local function override(s,k,state,analog)
     end
     s.edge,s.fields=k,saved
     for name in pairs(saved) do k:set_field(name,fields[name]) end
-    assert(k:call("get_On")==on and k:call("get_OnTrigger")==on,"cannot stage attack input")
+    assert(k:call("get_On")==on and k:call("get_OnTrigger")==trigger,"cannot stage pad input")
+end
+-- Continue only an existing physical sprint. No new press, no changes
+-- to dodge, movement, stamina, target checks or the camera. The game
+-- decides whether a backwards sprint qualifies for the emergency evade.
+local function carrySprint(c,h,v,keys,ids,storage,q)
+    local dash,dodge=ids.DASH,ids.DODGE
+    if not keys or keys:get_size()<=math.max(dash,dodge,ids.ITEM_SLIDER_OPEN) then return end
+    local k,e=keys[dash],keys[dodge]
+    if not k or not e or k._IsSealed or e._IsSealed or keys[ids.ITEM_SLIDER_OPEN]:call("get_On") then return end
+    local held=k:call("get_On")
+    if not held and not q then return end
+    if h:call("get_IsPorterRiding") then return end
+    local mgr=sdk.get_managed_singleton("app.GameInputManager")
+    if not mgr or mgr:call("get_DeviceStyle")==1 then return end
+    local p=mgr:call("get_PlayerInput")
+    local merged=c:call("get_MergedVirtualInput")
+    if not p or p._SealAll or p==v or not p._Keys or p._Keys:get_size()<=dash or
+       not merged or merged._SealAll or merged==v or not merged._Keys or merged._Keys:get_size()<=dash then return end
+    local raw=p._Keys[dash]
+    if not raw or raw._IsSealed or raw==k or merged._Keys[dash]==k then return end
+    local now,wp=os.clock(),h:call("get_WeaponType")
+    if q and (q.wp~=wp or q.revision~=cfg.revision or frame-q.frame>2 or now-q.last>.15 or now<q.last) then q=nil end
+    if held then
+        if raw:call("get_On") and not e:call("get_On") then
+            sprint={wp=wp,revision=cfg.revision,last=now,frame=frame,analog=k:get_field("_AnalogValue")}
+        end
+        return
+    end
+    if not q or raw:call("get_On") or k:call("get_OnTrigger") then return end
+    if not q.start then
+        if not k:get_field("_OffTrigger") or not raw:get_field("_OffTrigger") then return end
+        q.start=now
+    end
+    -- A real dodge consumes the window. Forward a single delayed release
+    -- on the next valid merge, or at timeout if no dodge was pressed.
+    local stop=q.consumed or (now-q.start)*1000+1e-6>=status.diveMs
+    for _,name in ipairs({"ATTACK_00","ATTACK_01","ATTACK_SP","WEAPON_ON","ITEM","DASH_TOGGLE"}) do
+        local id=ids[name]
+        if id and id<keys:get_size() and keys[id] and keys[id]:call("get_OnTrigger") then stop=true;break end
+    end
+    if stop then override(storage,k,"release",0);return end
+    override(storage,k,"hold",q.analog)
+    q.last,q.frame,q.consumed=now,frame,e:call("get_OnTrigger")
+    sprint=q
 end
 local function bufferEdge(args,storage)
     local c=sdk.to_managed_object(args[2])
@@ -422,11 +470,15 @@ local function bufferEdge(args,storage)
     local master=pm and pm:call("getMasterPlayer")
     local h=master and master:call("get_Character")
     if not h or c:call("get_Character")~=h then return end
-    local q=pending
-    pending=nil
+    local q,run=pending,sprint
+    pending,sprint=nil,nil
     local v=c:call("get_VirtualInput")
     if not v or v._SealAll then return end
     local keys,ids=v._Keys,st.pad
+    if status.diveMs>0 and not h:call("get_IsWeaponOn") then
+        return carrySprint(c,h,v,keys,ids,storage,run)
+    end
+    if status.comboMs<=0 then return end
     local a,b=ids.ATTACK_00,ids.ATTACK_01
     if not keys or keys:get_size()<=math.max(a,b,ids.ITEM_SLIDER_OPEN) then return end
     local first,second=keys[a],keys[b]
@@ -470,7 +522,7 @@ local function bufferEdge(args,storage)
     end
 end
 local function beforeMerge(args)
-    if not st or not st.done or halt or previous or not cfg or not cfg.enabled or (status.comboMs or 0)<=0 then pending=nil;return end
+    if not st or not st.done or halt or previous or not cfg or not cfg.enabled or (status.comboMs<=0 and status.diveMs<=0) then pending,sprint=nil,nil;return end
     local s=thread.get_hook_storage()
     local ok,err=pcall(bufferEdge,args,s)
     if not ok then
@@ -487,9 +539,9 @@ local function afterMerge(ret)
     return ret
 end
 local function configureBuffer()
-    pending=nil
-    status.comboMs,status.bufferError=0,nil
-    if not cfg.enabled or not cfg.comboBuffer then return end
+    pending,sprint=nil,nil
+    status.comboMs,status.diveMs,status.bufferError=0,0,nil
+    if not cfg.enabled or not (cfg.comboBuffer or cfg.diveGrace) then return end
     local ok,err=pcall(function()
         if not installed then
             local controller=assert(sdk.find_type_definition("app.cPlayerCommandController"),"controller unavailable")
@@ -501,7 +553,10 @@ local function configureBuffer()
             installed=true
         end
     end)
-    if ok then status.comboMs=cfg.comboMs else status.bufferError=tostring(err) end
+    if ok then
+        status.comboMs=cfg.comboBuffer and cfg.comboMs or 0
+        status.diveMs=cfg.diveGrace and cfg.diveMs or 0
+    else status.bufferError=tostring(err) end
 end
 local function tick()
     frame=frame+1

@@ -40,6 +40,7 @@ public sealed partial class Manager {
             new Lesson("tourMore","weapon",selectWeapon,T("tourWeapon")),
             new Lesson("tourMore","combo",first.Parent as FrameworkElement,T("tip")),
             new Lesson("tourMore","chord",chord,T("chordHelp")+"\n"+T("demoNote")),
+            new Lesson("tourMore","dive",dive,T("diveHelp")),
             new Lesson("tourMore","direction",turnButton,T("dirHelp")),
             new Lesson("tourMore","advancedFilter",turnButton,T("tourFilter")),
             new Lesson("tourMore","resume",turnButton,T("tourDemo")+" "+T("pctHelp")),
@@ -189,7 +190,7 @@ public sealed partial class Manager {
         var before=json.Serialize(data);bool pending=dirty;
         Guide();
         var lessons=Lessons();
-        if(lessons[8].title!="save"||lessons.Length!=20||lessons.Any(x=>x.target==null||x.target.Visibility!=Visibility.Visible))throw new Exception("guide targets");
+        if(lessons[8].title!="save"||lessons.Length!=21||lessons.Any(x=>x.target==null||x.target.Visibility!=Visibility.Visible))throw new Exception("guide targets");
         for(int i=0;i<lessons.Length;i++){
             tourIndex.SelectedIndex=i;screen.UpdateLayout();
             string title=lessons[i].title;

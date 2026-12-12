@@ -306,6 +306,8 @@ def buffer_cases(layout):
     local function flags(k)
         return (k._OnTrigger and "T" or k._OffTrigger and "R" or k._On and "H" or ".")
     end
+    diveCtrl,diveHunter,diveManager,diveVirtual,diveRaw=c,pm,m,v,raw
+    diveKey,diveFlags=key,flags
     function edge(dt,input,want,opt)
      time=time+dt/1000
      for i=0,1 do
@@ -372,6 +374,71 @@ def buffer_cases(layout):
     g.edge(1,'T.','T.')
     update(comboBuffer=True,comboMs=35)
     g.edge(1,'T.','..');g.edge(10,'HT','TT')
+    update(diveGrace=True)
+    assert g.report.diveMs==120 and g.report.comboMs==0 and not g.report.bufferError
+    lua.execute("""
+    local function mk(ch)
+        local k=diveKey()
+        k._On=ch=="T" or ch=="H";k._OnTrigger=ch=="T";k._OffTrigger=ch=="R"
+        k._AnalogValue=k._On and .89 or 0
+        k._RawOn=k._On
+        return k
+    end
+    function slide(dt,run,evade,want,condition)
+        local c,h,m,v,raw=diveCtrl,diveHunter,diveManager,diveVirtual,diveRaw
+        time=time+dt/1000
+        h.sheathed=true
+        v._Keys[0]=mk(".");v._Keys[1]=mk(".")
+        v._Keys[9]=mk(run);v._Keys[7]=mk(evade)
+        raw._Keys[9]=mk(run);raw._Keys[7]=mk(evade)
+        if condition then condition(c,h,m,v,raw) end
+        preChord({[2]=c})
+        local got=diveFlags(v._Keys[9])
+        assert(got==want,run..evade.." got "..got.." wanted "..want.." dt "..dt.." "..tostring(report.bufferError))
+        if want=="H" then assert(v._Keys[9]._AnalogValue==.89 and v._Keys[9]._RawOn) end
+        assert(diveFlags(v._Keys[7])==evade and diveFlags(raw._Keys[9])==run)
+        postChord(1)
+        assert(diveFlags(v._Keys[9])==run and v._Keys[9]._RawOn==v._Keys[9]._On)
+        h.sheathed=false;h.ride=false;m.style=2;v._SealAll=false;v._Keys[14]._On=false
+        v._Keys[0]._OnTrigger=false
+    end
+    slide(5,"R","T","R")
+    slide(10,"T",".","T");slide(10,"H",".","H");slide(10,"R",".","H")
+    slide(85,".","T","H");slide(10,".","H","R");slide(5,".",".",".")
+    slide(10,"H",".","H");slide(10,"R","T","H");slide(10,".",".","R")
+    slide(10,"H",".","H");slide(10,"R",".","H");slide(119,".",".","H")
+    slide(1,".","T","R");slide(1,".","T",".")
+    slide(5,"H",".","H");slide(5,"R",".","H");slide(10,"T",".","T")
+    slide(10,"H","T","H");slide(5,"R",".","R")
+    for _,test in ipairs({
+      function(_,h)h.sheathed=false end,
+      function(_,h)h.ride=true end,
+      function(_,h,m)m.style=1 end,
+      function(_,h,m,v)v._SealAll=true end,
+      function(_,h,m,v)v._Keys[14]._On=true end,
+      function(_,h,m,v)v._Keys[7]._IsSealed=true end,
+      function(_,h,m,v)v._Keys[0]._OnTrigger=true end,
+      function(_,h,m,v,raw)raw._Keys[9]._IsSealed=true end
+    }) do
+      slide(5,"H",".","H");slide(5,"R",".","R",test);slide(10,".","T",".")
+    end
+    slide(5,"H",".","H");slide(5,"R",".","H");slide(195,".","T",".")
+    """)
+    for ms in (30,120,250):
+        update(comboBuffer=True,comboMs=85,diveGrace=True,diveMs=ms)
+        assert g.report.diveMs==ms and g.report.comboMs==85
+        g.slide(10,"H",".","H");g.slide(10,"R",".","H")
+        for _ in range(ms//10-1):g.slide(10,".",".","H")
+        g.slide(10,".","T","R")
+        g.edge(10,"T.","..");g.edge(77,"HT","TT");g.edge(10,"RR","RR")
+    for ms in (20,121,260,'120'):
+        assert update(diveGrace=True,diveMs=ms)==g.report.rejectedRevision
+    g.slide(5,"H",".","H");g.slide(5,"R",".","H")
+    update(diveGrace=False)
+    assert g.report.diveMs==0
+    g.slide(5,".","T",".");g.slide(5,"H",".","H");g.slide(5,"R",".","R")
+    print("PASS: sprint continuity, release, slide, expiry, guards, combo isolation, hot toggle",g.report.edition)
+
     print('PASS: frame pairing, tap release, restoration, input guards, hot reload and fault handling',g.report.edition)
 buffer_cases(basecfg)
 def betaCase(c):

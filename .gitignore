@@ -59,3 +59,8 @@
 !/dev/TourBench.cs
 !/dev/UiBench.cs
 !/dev/Performance.md
+
+!/src/StageTurns.json
+!/dev/compile_stages.py
+!/docs/Ascendance-turn-parameters.csv
+!/docs/Wilds-turn-parameters.csv

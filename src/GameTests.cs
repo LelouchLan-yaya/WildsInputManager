@@ -33,17 +33,23 @@ public sealed partial class Manager {
         chord.IsChecked=true;chord.RaiseEvent(new RoutedEventArgs(CheckBox.ClickEvent));
         if(!data.comboBuffer||chordLine.Visibility!=Visibility.Visible||chordDelay.Value!=40)throw new Exception("buffer toggle");
         SelectPage("frequent");RenderTest(dir,"combo-"+edition);
+        if(data.diveGrace||data.diveMs!=120||diveLine.Visibility!=Visibility.Collapsed)throw new Exception("default dive");
+        dive.IsChecked=true;dive.RaiseEvent(new RoutedEventArgs(CheckBox.ClickEvent));
+        if(!data.diveGrace||diveLine.Visibility!=Visibility.Visible||diveDelay.Value!=120)throw new Exception("dive toggle");
+        diveDelay.Value=150;RenderTest(dir,"dive-"+edition);
         chordDelay.Value=65;UseSlot(0);UseSlot(1);
         string path=Path.Combine(dir,"buffer-"+edition+".json");
         Save(path,data);var saved=Read(path);
-        if(!saved.comboBuffer||saved.comboMs!=65)throw new Exception("buffer scope");
+        if(!saved.diveGrace||saved.diveMs!=150||!saved.comboBuffer||saved.comboMs!=65)throw new Exception("buffer scope");
         File.WriteAllText(path,File.ReadAllText(path).Replace("\"comboMs\":65","\"comboMs\":101"));
         try{Read(path);throw new Exception("invalid buffer accepted");}catch(IOException){}
-        File.WriteAllText(path,json.Serialize(saved).Replace("\"comboBuffer\":true,","").Replace("\"comboMs\":65,",""));
+        File.WriteAllText(path,json.Serialize(saved).Replace("\"diveMs\":150","\"diveMs\":260"));
+        try{Read(path);throw new Exception("invalid dive accepted");}catch(IOException){}
+        File.WriteAllText(path,json.Serialize(saved).Replace("\"diveGrace\":true,","").Replace("\"diveMs\":150,","").Replace("\"comboBuffer\":true,","").Replace("\"comboMs\":65,",""));
         var legacy=Read(path);
-        if(legacy.comboBuffer||legacy.comboMs!=40)throw new Exception("legacy buffer");
+        if(legacy.diveGrace||legacy.diveMs!=120||legacy.comboBuffer||legacy.comboMs!=40)throw new Exception("legacy buffer");
         data.enabled=false;UpdateView("tip",false);
-        if(chord.IsEnabled||chordLine.Visibility!=Visibility.Collapsed)throw new Exception("inactive buffer");
+        if(dive.IsEnabled||diveLine.Visibility!=Visibility.Collapsed||chord.IsEnabled||chordLine.Visibility!=Visibility.Collapsed)throw new Exception("inactive buffer");
         data=legacy;UpdateView("tip",false);
     }
     void TestSharing(){
@@ -155,7 +161,10 @@ public sealed partial class Manager {
             if(LiveResult(file,EditionName,rev,40)!="hotBuffer")throw new Exception("old script reported buffer");
             receipt.comboMs=40;File.WriteAllText(padStatus,json.Serialize(receipt));
             if(LiveResult(file,EditionName,rev,40)!="hotOK"||LiveResult(file,EditionName,rev,65)!="hotBuffer")throw new Exception("buffer ack");
-            receipt.bufferError="timer";File.WriteAllText(padStatus,json.Serialize(receipt));
+            if(LiveResult(file,EditionName,rev,40,120)!="hotBuffer")throw new Exception("missing dive ack");
+            receipt.diveMs=120;File.WriteAllText(padStatus,json.Serialize(receipt));
+            if(LiveResult(file,EditionName,rev,40,120)!="hotOK")throw new Exception("dive ack");
+            receipt.diveMs=0;receipt.bufferError="timer";File.WriteAllText(padStatus,json.Serialize(receipt));
             if(LiveResult(file,EditionName,rev,40)!="hotBuffer")throw new Exception("missed buffer failure");
             receipt.state="error";File.WriteAllText(turnStatus,json.Serialize(receipt));
             if(LiveResult(file,EditionName,rev)!="hotTurns")throw new Exception("missed turn failure");
