@@ -159,7 +159,11 @@ public sealed partial class Manager{
         sideViewport=ScrollingList(side);settings.Children.Add(sideViewport);
         var left=Frame(settings);
         left.Width=304;main.Children.Add(left);
-        var padTitle=LabelText("device",19,"Title");padTitle.Margin=new Thickness(6,0,0,4);side.Children.Add(padTitle);
+        var padTitle=LabelText("device",19,"Title");padTitle.Margin=new Thickness(6,0,0,4);var padHead=new DockPanel();
+        studioButton=Btn("studio",()=>Studio(false));studioButton.FontSize=15;studioButton.Width=121;studioButton.Height=31;
+        studioButton.Margin=new Thickness(0,0,0,5);studioButton.Padding=new Thickness(3,0,3,1);
+        studioButton.SetResourceReference(Button.ForegroundProperty,"Glow");Right(padHead,studioButton);
+        padHead.Children.Add(padTitle);side.Children.Add(padHead);
         device=Btn("device",()=>DevicePanel(),false,false);
         device.MinHeight=40;device.Margin=new Thickness(0,0,0,6);device.Padding=new Thickness(5,2,5,3);
         device.SetResourceReference(Button.BorderBrushProperty,"Rim");side.Children.Add(device);

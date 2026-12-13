@@ -29,3 +29,9 @@ python -X utf8 dev/test_direction.py
 ## 0.16.2
 
 编辑 src/StageTurns.json 后运行 python dev/compile_stages.py，再构建程序。该工具按游戏和动作槽位生成 Lua 选择表。附带的两份 CSV 保存了完整的读取结果，见[参数说明](Turn-parameters.md)。新增功能尚未逐招验证。
+
+## 0.17.0
+
+手柄示意图和快捷映射在 src/Studio.cs，后台状态采样在 src/PadMonitor.cs，诊断在 src/Diagnostics.cs。旧配置可省略 routes。每条映射含 title、on、keep、scope、phase、input 和 output。input 为 1–3 个物理键，output 为 1–3 个动作名或带 @ 前缀的物理键。scope 使用 all 或游戏武器编号 wp00 至 wp13，phase 使用 drawn、free 或 both。不要将界面排序后的下标直接写成武器编号。
+
+回归检查覆盖两种游戏、五种手柄布局、独立组合攻击、按键替换、按下与释放、规则优先级、配置热更新和菜单保护。模拟测试不代表实机已确认。首次实测建议选择拔刀后的左摇杆按下，先单独验证两次普通攻击，再检查映射的按下、持续和释放，最后检查快捷盘、菜单与换武器。

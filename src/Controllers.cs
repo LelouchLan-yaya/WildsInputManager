@@ -38,11 +38,13 @@ public sealed partial class Manager {
     string ViewBinding(int id,string code){
         return !HasTouch(data.style)&&native[id]=="BOTH"&&code=="CREATE"?"BOTH":code;
     }
+    static bool UsesTouch(Route r){return r.input.Contains("TOUCH")||r.output.Contains("@TOUCH");}
     static bool NeedsConversion(Layout l){
-        return l.share || (l.actions!=null && l.actions.ContainsValue("TOUCH")) ||
+        return (l.routes!=null&&l.routes.Any(r=>r.on&&UsesTouch(r))) || l.share || (l.actions!=null && l.actions.ContainsValue("TOUCH")) ||
             (l.weapons!=null && l.weapons.Values.Any(w=>w.ContainsValue("TOUCH")));
     }
     static void ConvertButtons(Layout l){
+        if(l.routes!=null)foreach(var r in l.routes.Where(UsesTouch))r.on=false;
         if(l.share){
             // Represent the right face button using the same per-action
             // overrides as the advanced editor. Leave the map on its native key.
@@ -74,6 +76,9 @@ public sealed partial class Manager {
         LoadSlots();
         if(captionSlot==slots[0]&&captionLocale==locale)return;
         captionSlot=slots[0];captionLocale=locale;
+        // Prepare only the current shell after higher-priority input and layout work.
+        if(!sandbox)Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.ApplicationIdle,
+            new Action(()=>{if(IsLoaded)Housing(data.style,blue);}));
         device.Content=IconType(data.style)+"   ·   "+deviceNames[data.style];
         device.ToolTip=Tip(deviceHints[data.style]+"\n"+T("iconTip"));
         for(int i=0;i<2;i++){
@@ -96,6 +101,7 @@ public sealed partial class Manager {
                 return b=="CREATE"||b=="BOTH"?auxNames[s]:key.Contains(b)?labels[s][Array.IndexOf(key,b)]:b;
             };
             string text=T("padConvert")+"\n\n"+T("wheel")+"   →   "+legend(14)+"\n"+T("map")+"   →   "+legend(34)+"\n"+T("toggle")+"   →   "+legend(10);
+            if(l.routes!=null)foreach(var r in l.routes.Where(r=>r.on&&UsesTouch(r)))text+="\n"+r.title+"   ·   "+T("disabledMap");
             if(Effective(next,14)=="E")text+="\n\n"+T("wheelRisk");
             if(!sandbox&&MessageBox.Show(this,text,deviceNames[s],MessageBoxButton.OKCancel,MessageBoxImage.Question,MessageBoxResult.Cancel)!=MessageBoxResult.OK)return false;
             ConvertButtons(l);

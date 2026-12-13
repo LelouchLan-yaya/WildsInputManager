@@ -1,7 +1,7 @@
 -- Wilds Input Manager | REFramework Lua 5.4
 -- All changes are transient, on the game's update thread. Never edit UI / keyboard tables.
 local file="WildsInputManager"
-local status={state="waiting",version="0.16.2",comboMs=0,diveMs=0}
+local status={state="waiting",version="0.17.0",comboMs=0,diveMs=0}
 local function report(s,note)
     status.state=s
     status.note=note or ""
@@ -38,6 +38,45 @@ local function validateActions(rows,watch,edition)
         watch[name]=true
     end
 end
+-- Compile only named player actions. UI and keyboard tables are never targets.
+local routable={}
+for name in ([[ATTACK_00 ATTACK_01 ATTACK_SP ATTACK_SP_B WEAPON_ON WEAPON_SP_ON WEAPON_OFF
+DODGE SIT DASH DASH_TOGGLE CAMERA_RESET CAMERA_LOCK_CHANGE AIM SLINGER_SHOOT
+WP_ON_SLINGER_SHOOT WP_ON_ACTIVE_SKILL ITEM ACTION_CANCEL PT_CALL WEAPON_CHANGE
+ACCESS_ITEM_BAG PT_MANUAL_CALL BOOST_WEAPON_OFF BOOST_WEAPON_OFF_DASH
+BOOST_ONOFF_L BOOST_ONOFF_R BOOST_TRIGGER]]):gmatch("%S+") do routable[name]=true end
+local function validRoutes(c)
+    local list=c.routes
+    if list==nil then return end
+    assert(type(list)=="table" and #list<=64,"invalid routes")
+    local used={}
+    for i,r in ipairs(list) do
+        assert(type(r)=="table" and type(r.on)=="boolean" and type(r.keep)=="boolean" and
+            type(r.title)=="string" and #r.title<=144 and not r.title:find("%c"),"invalid shortcut")
+        assert(r.phase=="drawn" or r.phase=="free" or r.phase=="both","invalid shortcut phase")
+        assert(r.scope=="all" or (type(r.scope)=="string" and r.scope:match("^wp%d%d$") and tonumber(r.scope:sub(3))<14),"invalid shortcut weapon")
+        for _,part in ipairs({"input","output"}) do
+            local codes=r[part]
+            assert(type(codes)=="table" and #codes>=1 and #codes<=3,"invalid chord size")
+            local once={}
+            for _,b in ipairs(codes) do
+                assert(type(b)=="string" and not once[b],"repeated key")
+                once[b]=true
+                if part=="output" and b:sub(1,1)~="@" then
+                    assert(routable[b] and (extended[b]==true or extended[b]==c.edition),"invalid action")
+                else
+                    if part=="output" then b=b:sub(2) end
+                    assert(index[b] and index[b]>=0 and index[b]<=16,"invalid button")
+                end
+            end
+        end
+        local order={table.unpack(r.input)}
+        table.sort(order)
+        local key=r.scope.."/"..r.phase.."/"..table.concat(order,"+")
+        if r.on then assert(not used[key],"duplicate shortcut");used[key]=true end
+    end
+end
+
 local function parse(c)
     local watch,profiles={},{}
     assert(type(c)=="table","config missing")
@@ -53,6 +92,7 @@ local function parse(c)
     assert(type(c.diveMs)=="number" and c.diveMs>=30 and c.diveMs<=250 and c.diveMs%10==0,"invalid dive window")
     if c.comboMs==nil then c.comboMs=40 end
     assert(type(c.comboMs)=="number" and c.comboMs>=10 and c.comboMs<=100 and c.comboMs%5==0,"invalid extra delay")
+    validRoutes(c)
     if c.schema==2 then
         validateActions(c.actions,watch,c.edition)
         if c.weapons then
@@ -402,6 +442,11 @@ local function restoreEdge(s)
         local ok,why=pcall(k.set_field,k,name,value)
         if not ok then problem=why end
     end
+    while s.more and #s.more>0 do
+        local part=table.remove(s.more)
+        local ok,why=pcall(restoreEdge,part)
+        if not ok then problem=why end
+    end
     if problem then error(problem) end
 end
 local function override(s,k,state,analog)
@@ -414,6 +459,10 @@ local function override(s,k,state,analog)
         local old=k:get_field(name)
         assert(type(old)==type(value),"unsupported pad field "..name)
         if old~=value then saved[name]=old end
+    end
+    if s.edge then
+        s.more=s.more or {}
+        s.more[#s.more+1]={edge=s.edge,fields=s.fields}
     end
     s.edge,s.fields=k,saved
     for name in pairs(saved) do k:set_field(name,fields[name]) end
@@ -463,6 +512,129 @@ local function carrySprint(c,h,v,keys,ids,storage,q)
     q.last,q.frame,q.consumed=now,frame,e:call("get_OnTrigger")
     sprint=q
 end
+-- Build once per layout / weapon table rebuild. The input is a snapshot
+-- of physical sources, so a simulated output can never trigger another rule.
+local routes,held,lastMerge={},nil,nil
+local function compileRoutes()
+    routes,held,lastMerge={},nil,nil
+    status.routeCount,status.routeMissing=0,nil
+    if not cfg.enabled or not cfg.routes or not next(cfg.routes) then return end
+    local available={}
+    local function bind(id,key)
+        if id==st.pad.MAP_CHANGE and key=="BOTH" and (cfg.style==1 or cfg.style==2 or cfg.style==4) then key="CREATE" end
+        if key and key~="BOTH" then
+            available[key]=available[key] or {}
+            table.insert(available[key],id)
+        end
+    end
+    for name,v in pairs(st.protected) do
+        if routable[name] and v.physical then bind(v.id,keys[v.physical+1])
+        elseif name=="MAP_CHANGE" then bind(v.id,"BOTH") end
+    end
+    for _,v in ipairs(st.checks) do
+        if routable[v.name] or v.name=="MAP_CHANGE" or v.name=="ITEM_SLIDER_OPEN" then bind(v.id,v.button) end
+    end
+    local function add(set,key,output)
+        local group=available[key]
+        if not group then return false end
+        local ok=false
+        for _,id in ipairs(group) do
+            if not output or (id~=st.pad.MAP_CHANGE and id~=st.pad.ITEM_SLIDER_OPEN) then
+                set[id]=true;ok=true
+            end
+        end
+        return ok
+    end
+    for i,r in ipairs(cfg.routes) do
+        if r.on then
+            status.routeCount=status.routeCount+1
+            local rule={input={},output={},drop={},phase=r.phase,wp=tonumber(r.scope:sub(3)),order=i,
+                rank=#r.input*4+(r.scope=="all" and 0 or 2)+(r.phase=="both" and 0 or 1)}
+            local ok=true
+            for _,b in ipairs(r.input) do
+                if not available[b] then ok=false;break end
+                rule.input[#rule.input+1]=available[b]
+                if not r.keep then add(rule.drop,b) end
+            end
+            for _,b in ipairs(r.output) do
+                if b:sub(1,1)=="@" then
+                    if not add(rule.output,b:sub(2),true) then ok=false end
+                else rule.output[st.pad[b]]=true end
+            end
+            if ok then routes[#routes+1]=rule
+            else status.routeMissing=status.routeMissing or {};table.insert(status.routeMissing,i) end
+        end
+    end
+    table.sort(routes,function(a,b)if a.rank==b.rank then return a.order<b.order end return a.rank>b.rank end)
+end
+local mergeSerial=0
+local function routeEdge(c,h,v,s,keys,ids)
+    local old=held
+    held=nil
+    local mgr=sdk.get_managed_singleton("app.GameInputManager")
+    if not keys or not mgr or mgr:call("get_DeviceStyle")==1 or h:call("get_IsPorterRiding") then return end
+    local p=mgr:call("get_PlayerInput")
+    local m=c:call("get_MergedVirtualInput")
+    if not p or p==v or p._SealAll or not p._Keys or not m or m==v or m._SealAll or not m._Keys then return end
+    local raw,merged=p._Keys,m._Keys
+    local size=math.min(raw:get_size(),keys:get_size(),merged:get_size())
+    local wheel=ids.ITEM_SLIDER_OPEN<size and keys[ids.ITEM_SLIDER_OPEN]
+    if not wheel or wheel:call("get_On") then return end
+    local now,wp,drawn=os.clock(),h:call("get_WeaponType"),h:call("get_IsWeaponOn")
+    if type(wp)~="number" or wp<0 or wp>=14 then return end
+    if not lastMerge or now-lastMerge>.15 or (old and (old.wp~=wp or old.drawn~=drawn)) then old=nil end
+    lastMerge=now
+    local function usable(id)
+        if id>=size then return false end
+        local k,a,b=keys[id],raw[id],merged[id]
+        return k and a and b and not k._IsSealed and not a._IsSealed and not b._IsSealed and a~=k and b~=k
+    end
+    -- Shared triggers are sampled once per merge. Cache flags only, never live objects.
+    mergeSerial=mergeSerial+1
+    local function test(r)
+        if r.wp and r.wp~=wp or r.phase~="both" and (r.phase=="drawn")~=drawn then return false end
+        local edge=false
+        for _,group in ipairs(r.input) do
+            if group.serial~=mergeSerial then
+                group.serial,group.down,group.pressed=mergeSerial,false,false
+                for _,id in ipairs(group) do
+                    local k=id<size and raw[id]
+                    if k and k:call("get_On") and usable(id) and keys[id]:call("get_On") then
+                        group.down=true
+                        if k:call("get_OnTrigger") then group.pressed=true;break end
+                    end
+                end
+            end
+            if not group.down then return false end
+            if group.pressed then edge=true end
+        end
+        if not edge and not (old and old.rule==r) then return false end
+        for id in pairs(r.output) do if not usable(id) then return false end end
+        return true
+    end
+    local hit
+    for _,r in ipairs(routes) do if test(r) then hit=r;break end end
+    if not hit and not old then return end
+    local prior=old and old.rule.output
+    if prior then
+        for id in pairs(prior) do
+            if (not hit or not hit.output[id]) and usable(id) and not keys[id]:call("get_On") then
+                override(s,keys[id],"release",0)
+            end
+        end
+    end
+    if hit then
+        for id in pairs(hit.drop) do
+            if not hit.output[id] and usable(id) and (not prior or not prior[id] or keys[id]:call("get_On")) then override(s,keys[id],"wait",0) end
+        end
+        for id in pairs(hit.output) do
+            override(s,keys[id],prior and prior[id] and "hold" or "press",1)
+        end
+        held={rule=hit,wp=wp,drawn=drawn}
+    end
+    return true
+end
+
 local function bufferEdge(args,storage)
     local c=sdk.to_managed_object(args[2])
     if not c or c._IsPcOnly then return end
@@ -473,8 +645,9 @@ local function bufferEdge(args,storage)
     local q,run=pending,sprint
     pending,sprint=nil,nil
     local v=c:call("get_VirtualInput")
-    if not v or v._SealAll then return end
+    if not v or v._SealAll then held=nil;return end
     local keys,ids=v._Keys,st.pad
+    if #routes>0 and routeEdge(c,h,v,storage,keys,ids) then return end
     if status.diveMs>0 and not h:call("get_IsWeaponOn") then
         return carrySprint(c,h,v,keys,ids,storage,run)
     end
@@ -522,7 +695,7 @@ local function bufferEdge(args,storage)
     end
 end
 local function beforeMerge(args)
-    if not st or not st.done or halt or previous or not cfg or not cfg.enabled or (status.comboMs<=0 and status.diveMs<=0) then pending,sprint=nil,nil;return end
+    if not st or not st.done or halt or previous or not cfg or not cfg.enabled or status.bufferError or (status.comboMs<=0 and status.diveMs<=0 and #routes==0) then pending,sprint,held=nil,nil,nil;return end
     local s=thread.get_hook_storage()
     local ok,err=pcall(bufferEdge,args,s)
     if not ok then
@@ -541,7 +714,8 @@ end
 local function configureBuffer()
     pending,sprint=nil,nil
     status.comboMs,status.diveMs,status.bufferError=0,0,nil
-    if not cfg.enabled or not (cfg.comboBuffer or cfg.diveGrace) then return end
+    compileRoutes()
+    if not cfg.enabled or not (cfg.comboBuffer or cfg.diveGrace or #routes>0) then return end
     local ok,err=pcall(function()
         if not installed then
             local controller=assert(sdk.find_type_definition("app.cPlayerCommandController"),"controller unavailable")

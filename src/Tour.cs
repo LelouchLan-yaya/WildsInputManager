@@ -28,17 +28,18 @@ public sealed partial class Manager {
         var check=conflict.Visibility==Visibility.Visible?(FrameworkElement)conflict:entries[0];
         return new[]{
             new Lesson("tourPrep","gameVersion",(FrameworkElement)editionButtons[0].Parent,T("tourIntro")+"\n"+T("tourGame")),
-            new Lesson("tourPrep","language",languages,T("tourLang")),
             new Lesson("tourPrep","device",device,T("iconTip")+" "+T("step1")),
-            new Lesson("tourPrep","gameManage",manageGame,T("guidePick")),
-            new Lesson("tourPrep","enable",enable,T("tourToggle")),
+            new Lesson("tourPrep","gameManage",manageGame,T("guidePick")+"\n"+T("gameManage")+"  →  "+T("diagnose")),
             new Lesson("tourBasic","presets",(FrameworkElement)presets[1].Parent,T("tourPreset")+"\n"+NewHint()),
-            new Lesson("tourBasic","button",entries[0],T("tourTry")),
-            new Lesson("tourBasic","tourCheck",check,T("tourConflict")+" "+T("conditionalHint")),
             new Lesson("tourBasic","save",apply,T("tourSave")),
+            new Lesson("tourMore","language",languages,T("tourLang")),
+            new Lesson("tourMore","enable",enable,T("tourToggle")),
+            new Lesson("tourMore","button",entries[0],T("tourTry")),
+            new Lesson("tourMore","tourCheck",check,T("tourConflict")+" "+T("conditionalHint")),
             new Lesson("tourMore","advanced",tabButtons["combat"],T("tourAdvanced")),
             new Lesson("tourMore","weapon",selectWeapon,T("tourWeapon")),
-            new Lesson("tourMore","combo",first.Parent as FrameworkElement,T("tip")),
+            new Lesson("tourMore","combo",shortcut,T("tip")+"\n"+T("shortcutDemo").Replace("{0}",KeyLabel("L3"))),
+            new Lesson("tourMore","studio",studioButton,T("mapHelp")+" "+T("priority")),
             new Lesson("tourMore","chord",chord,T("chordHelp")+"\n"+T("demoNote")),
             new Lesson("tourMore","dive",dive,T("diveHelp")),
             new Lesson("tourMore","direction",turnButton,T("dirHelp")),
@@ -114,14 +115,14 @@ public sealed partial class Manager {
         var p=new StackPanel{Margin=new Thickness(27,18,27,22)};
         var head=new DockPanel();var close=Btn("close",HidePanel,false,false);close.FontSize=15;close.Padding=new Thickness(10,3,10,3);
         close.VerticalAlignment=VerticalAlignment.Center;close.MinHeight=33;
-        Right(head,close);head.Children.Add(Sigil(blue,animate));head.Children.Add(Tone(T("tutorial"),22,"Title"));p.Children.Add(head);
+        Right(head,close);Right(head,SmallButton("diagnose",()=>{HidePanel();Diagnostics();}));head.Children.Add(Sigil(blue,animate));head.Children.Add(Tone(T("tutorial"),22,"Title"));p.Children.Add(head);
         var lessons=Lessons();
         var step=Tone("",16,"Gold");step.Margin=new Thickness(3,4,3,0);p.Children.Add(step);
         var progress=new Grid{Height=3,Margin=new Thickness(1,6,1,11)};
         progress.SetResourceReference(Panel.BackgroundProperty,"Slot");
         var fill=new Border{RenderTransformOrigin=new Point(0,.5)};
         fill.SetResourceReference(Border.BackgroundProperty,"Glow");progress.Children.Add(fill);p.Children.Add(progress);
-        tourIndex=new ComboBox{Name="TourIndex",ItemsSource=lessons.Select((s,i)=>(i+1).ToString("D2")+" / "+lessons.Length+"    "+T(s.title)).ToArray(),
+        tourIndex=new ComboBox{Name="TourIndex",ItemsSource=lessons.Select((s,i)=>(i<5?"◆  ":"◇  ")+T(s.title)).ToArray(),
             Height=39,MaxDropDownHeight=330,FontSize=17,HorizontalContentAlignment=HorizontalAlignment.Left};
         tourIndex.PreviewMouseWheel+=(o,e)=>{if(!tourIndex.IsDropDownOpen)e.Handled=true;};
         p.Children.Add(tourIndex);
@@ -167,12 +168,12 @@ public sealed partial class Manager {
             int i=tourIndex.SelectedIndex;if(i<0)return;
             var lesson=lessons[i];var title=lesson.title;
             target=lesson.target;target.BringIntoView();
-            step.Text=T(lesson.phase);
+            step.Text=T(lesson.phase)+"   ·   "+(i<5?(i+1)+" / 5":(i-4)+" / "+(lessons.Length-5));
             info.Text=lesson.body;note.ScrollToTop();
             back.IsEnabled=i>0;
             next.Content=T(title=="save"?"tourMore":i==lessons.Length-1?"start":"next");
             begin.Visibility=title=="save"?Visibility.Visible:Visibility.Collapsed;
-            fill.RenderTransform=new ScaleTransform((i+1.0)/lessons.Length,1);
+            fill.RenderTransform=new ScaleTransform(i<5?(i+1.0)/5:(i-4.0)/(lessons.Length-5),1);
             preview.Visibility=title=="resume"?Visibility.Visible:Visibility.Collapsed;
             buffer.Visibility=title=="chord"?Visibility.Visible:Visibility.Collapsed;
             tryKey.Visibility=title=="button"?Visibility.Visible:Visibility.Collapsed;
@@ -190,7 +191,7 @@ public sealed partial class Manager {
         var before=json.Serialize(data);bool pending=dirty;
         Guide();
         var lessons=Lessons();
-        if(lessons[8].title!="save"||lessons.Length!=21||lessons.Any(x=>x.target==null||x.target.Visibility!=Visibility.Visible))throw new Exception("guide targets");
+        if(lessons[4].title!="save"||lessons.Length!=22||lessons.Any(x=>x.target==null||x.target.Visibility!=Visibility.Visible))throw new Exception("guide targets");
         for(int i=0;i<lessons.Length;i++){
             tourIndex.SelectedIndex=i;screen.UpdateLayout();
             string title=lessons[i].title;
@@ -198,7 +199,7 @@ public sealed partial class Manager {
             if(title=="resume"||title=="chord")ControlsOf<Slider>(overlay).Single(s=>s.Name==(title=="resume"?"TourDemo":"BufferDemo")).Value=title=="resume"?42:85;
             if(new[]{"button","save","chord","resume","gameVersion"}.Contains(title))RenderTest(dir,"tour-"+title);
         }
-        tourIndex.SelectedIndex=8;
+        tourIndex.SelectedIndex=4;
         ControlsOf<Button>(overlay).Single(b=>b.Name=="FinishBasics").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         if(guideOpen||!shell.IsHitTestVisible||pending!=dirty||json.Serialize(data)!=before)throw new Exception("guide changed bindings");
         SelectPage("combat");RenderTest(dir,"drawn");SelectPage("frequent");

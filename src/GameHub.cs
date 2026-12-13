@@ -95,6 +95,7 @@ public sealed partial class Manager {
         installState=InspectGame(root,edition);
         RefreshHeader();
         var p=PanelBase("gameManage");
+        p.Children.Add(Btn("diagnose",()=>{HidePanel();Diagnostics();},false,false));
         var title=Text(EditionLabel(edition)+"     ·     "+T(installState),20,"#FFECB2",true);
         title.SetResourceReference(Control.ForegroundProperty,"Gold");p.Children.Add(title);
         var path=Text(root,16,"#FFFFFF");path.Margin=new Thickness(0,6,0,13);

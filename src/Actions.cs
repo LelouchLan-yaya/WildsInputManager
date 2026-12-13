@@ -13,10 +13,11 @@ public sealed partial class Manager {
     static readonly string[] actionIds="ATTACK_00 ATTACK_01 ATTACK_SP ATTACK_SP_B WEAPON_ON WEAPON_SP_ON WEAPON_OFF DODGE SIT DASH DASH_TOGGLE CAMERA_RESET CAMERA_LOCK_CHANGE CAMERA_HUNT_SKIP ITEM_SLIDER_OPEN CLIMB_WALL_FALL CLIMB_WALL_JUMP INTERACT_ACTION_START AIM POP FACILITY POP_CHANGE_SELECT POP_CHANGE_SELECT_R UI_DECIDE UI_CANCEL SLINGER_SHOOT CATCH_SLINGER_SHOOT EX_FIELD_CATCH_SHOOT WP_ON_SLINGER_SHOOT WP_ON_ACTIVE_SKILL PC_WP_ON_ACTIVE_SKILL ITEM ACTION_CANCEL FISHING_ACTION MAP_CHANGE BT_RIDE_ENDURE BT_RIDE_CANCEL BT_RIDE_ATTACK_S BT_RIDE_ATTACK_L BT_RIDE_ATTACK_WP PT_CALL PT_CALL_KEEP WEAPON_CHANGE ACCESS_ITEM_BAG PT_SPEED_UP PT_TOGGLE_DASH PT_MAX_SPEED PT_SPEED_DOWN PT_MANUAL_CALL PT_GLIDE PT_DISMOUNT EX_FIELD_U EX_FIELD_D CHAIR_EMOTE_UP CHAIR_EMOTE_DOWN CHAIR_EMOTE_LEFT CHAIR_EMOTE_RIGHT CHAIR_EMOTE_ADD_1 CHAIR_EMOTE_ADD_2 CHAIR_EMOTE_CANCEL CHAIR_EMOTE_STAND MUSICAL_EMOTE_00 MUSICAL_EMOTE_01 MUSICAL_EMOTE_02 MUSICAL_EMOTE_03 MUSICAL_EMOTE_CANCEL DUMMY_MOVE DUMMY_CAMERA MOVE_FRONT MOVE_BACK MOVE_LEFT MOVE_RIGHT CAMERA_UP CAMERA_DOWN CAMERA_LEFT CAMERA_RIGHT COMBINATION PT_GLIDE_JUMP BOOST_WEAPON_OFF BOOST_WEAPON_OFF_DASH BOOST_ONOFF_L BOOST_ONOFF_R BOOST_TRIGGER PC_BOOST_ACTION EX_LOBBY512_DODGE SWIM_DASH STORY_SKIP".Split(' ');
     static readonly string[] native="N E R2 R1 N R2 W S S R1 L3 L1 R3 BOTH L1 S E E L2 E S L2 R2 S E R2 E R1 L3 R2 NONE W S R2 BOTH R2 W E N R1 UP E RIGHT LEFT R1 L3 R1 R2 DOWN R2 S R1 R2 UP DOWN LEFT RIGHT N W S E N E W R1 S LU RS LU LD LL LR UP DOWN LEFT RIGHT NONE E R1 R1 L3 R3 R1 NONE S R1 R3".Split(' ');
     static readonly string[] physical=key.Concat("CREATE TOUCH LU LD LL LR".Split(' ')).ToArray();
+    static readonly string[] routeKeys=physical.Take(16).ToArray();
     static readonly string[] pairKeys=physical.Concat(new[]{"BOTH"}).ToArray();
     static readonly int[] legacy={0,1,2,3,4,5,6,7,8,9,10,11,12,14,18,25,28,29,31,35,37,38,39,44,45,46,47,50};
     static readonly int[] weaponOrder={0,3,1,2,4,5,6,7,8,9,10,13,12,11};
-    // Stable editor indices. 76 is the two linked attack controls.
+    // Stable editor indices. 76 is an independent shortcut editor.
     // The Lua side resolves the actual per-edition enum by action name.
     static int RowCount{get{return edition==1?87:77;}}
     static IEnumerable<int> RealActions(){return Enumerable.Range(0,RowCount).Where(i=>i!=76);}
@@ -100,7 +101,7 @@ public sealed partial class Manager {
         public ScrollViewer viewport;
         public readonly Dictionary<int,ComboBox> entries=new Dictionary<int,ComboBox>();
         public readonly Dictionary<int,GameLabel> dots=new Dictionary<int,GameLabel>();
-        public ComboBox first,second;
+        public Button shortcut;
         public long revision=-1;
     }
     readonly Dictionary<string,BindingPage> pages=new Dictionary<string,BindingPage>();
@@ -110,7 +111,7 @@ public sealed partial class Manager {
     BindingPage visiblePage;
     Dictionary<int,ComboBox> entries;
     Dictionary<int,GameLabel> dots;
-    ComboBox first,second;
+    Button shortcut;
     Button selectWeapon,conflict;
     readonly List<string> problems=new List<string>(),conditional=new List<string>();
     readonly Dictionary<int,List<string>> sharedNotes=new Dictionary<int,List<string>>();
@@ -186,21 +187,22 @@ public sealed partial class Manager {
             var check=new List<string>();DetectProblems(i,check,false);
             if(check.Count>0)all.Add(ScopeName(i)+"\n"+String.Join("\n",check));
         }
+        RouteWarnings(all);
         return all.Count==0||ConflictWindow(all,true);
     }
-    bool ConflictWindow(IEnumerable<string> list,bool saving){
-        string heading=T(!saving&&problems.Count==0?"sameButton":"detected");
+    bool ConflictWindow(IEnumerable<string> list,bool saving,bool reportOnly=false){
+        string heading=T(!saving&&!reportOnly&&problems.Count==0?"sameButton":"detected");
         var dialog=new Window{Owner=this,Title=heading,WindowStartupLocation=WindowStartupLocation.CenterOwner,Width=585,
             MaxHeight=Math.Min(560,SystemParameters.WorkArea.Height),SizeToContent=SizeToContent.Height,ResizeMode=ResizeMode.NoResize,
             ShowInTaskbar=false,Language=Language,FontFamily=FontFamily,FlowDirection=FlowDirection,Background=(Brush)Resources["Solid"],Resources=Resources};
         var p=new DockPanel{Margin=new Thickness(24)};
-        DockTop(p,Text(heading,22,!saving&&problems.Count==0?"#A8D6F6":"#FFDA86"));DockTop(p,Filigree());
+        DockTop(p,Text(heading,22,!saving&&!reportOnly&&problems.Count==0?"#A8D6F6":"#FFDA86"));DockTop(p,Filigree());
         var buttons=Line();buttons.Margin=new Thickness(0,16,0,0);
         if(saving)buttons.Children.Add(Btn("keep",()=>dialog.DialogResult=true,true,false));
         var cancel=Btn(saving?"cancel":"close",()=>dialog.DialogResult=false,false,false);cancel.IsCancel=true;buttons.Children.Add(cancel);Bottom(p,buttons);
         var lines=new StackPanel();
         foreach(string s in list){var text=Text(s,17,"#FFFCF3");text.Margin=new Thickness(0,6,12,3);lines.Children.Add(text);}
-        if(!saving&&conditional.Count>0){
+        if(!saving&&!reportOnly&&conditional.Count>0){
             if(problems.Count>0)lines.Children.Add(Tone(T("sameButton"),19,"Title"));
             lines.Children.Add(Tone(T("conditionalHint"),16,"Title"));
             foreach(var detail in conditional){
@@ -219,7 +221,7 @@ public sealed partial class Manager {
         if(visiblePage!=null&&visiblePage!=target)visiblePage.surface.Visibility=Visibility.Collapsed;
         visiblePage=target;
         rows=target.rows;entries=target.entries;dots=target.dots;
-        first=target.first;second=target.second;
+        shortcut=target.shortcut;
         if(create){
             foreach(string group in page=="all"?CatalogGroups():new[]{page}){
                 if(page=="all")GroupBand(group);
@@ -228,7 +230,7 @@ public sealed partial class Manager {
                     MakeAction(id,group);
                 }
             }
-            target.first=first;target.second=second;
+            target.shortcut=shortcut;
             if(page=="all"){
                 var catalog=LongList(out target.viewport);
                 catalog.ItemsSource=rows;
@@ -256,16 +258,16 @@ public sealed partial class Manager {
         // system-wide substitutions for non-Latin glyphs on the same key.
         return new FontFamily("Segoe UI, Segoe UI Symbol, "+Typeface(locale).Source);
     }
-    ComboBox Picker(int i,bool linked){
+    ComboBox Picker(int i){
         var options=VisibleChoices(i);
-        var box=new ComboBox{Width=linked?83:186,Height=34,FontSize=18,FontWeight=FontWeights.SemiBold,FontFamily=LegendFace(),
+        var box=new ComboBox{Width=186,Height=34,FontSize=18,FontWeight=FontWeights.SemiBold,FontFamily=LegendFace(),
             HorizontalContentAlignment=HorizontalAlignment.Center,FlowDirection=FlowDirection.LeftToRight,
-            MaxDropDownHeight=385,ItemsSource=options.Select(b=>ChoiceName(b,linked)).ToArray()};
+            MaxDropDownHeight=385,ItemsSource=options.Select(b=>ChoiceName(b,false)).ToArray()};
         box.SetResourceReference(ComboBox.ForegroundProperty,"Glow");
-        if(!linked)entries[i]=box;
+        entries[i]=box;
         box.PreviewMouseWheel+=(s,e)=>{if(!box.IsDropDownOpen)e.Handled=true;};
         box.SelectionChanged+=(s,e)=>{
-            if(locked||box.SelectedIndex<0||(linked?box!=first&&box!=second:!entries.ContainsKey(i)||entries[i]!=box))return;
+            if(locked||box.SelectedIndex<0||(!entries.ContainsKey(i)||entries[i]!=box))return;
             string choice=options[box.SelectedIndex];
             if(choice==Effective(data,i,weapon))return;
             Assign(data,i,choice,weapon);
@@ -279,11 +281,12 @@ public sealed partial class Manager {
         row.SetResourceReference(Border.BorderBrushProperty,"Line");rows.Add(row);
         var right=Line();right.Width=186;
         if(i==76){
-            first=Picker(0,true);second=Picker(1,true);
-            right.FlowDirection=FlowDirection.LeftToRight;
-            right.Children.Add(first);var plus=Text("+",17,"#FFFFFF");plus.Width=20;plus.TextAlignment=TextAlignment.Center;
-            right.Children.Add(plus);right.Children.Add(second);right.ToolTip=Tip(T("linked"));
-        }else if(Writable(i))right.Children.Add(Picker(i,false));
+            shortcut=Btn("combo",()=>Studio(true),false,false);
+            shortcut.Name="ComboShortcut";shortcut.Width=186;shortcut.Height=34;
+            shortcut.Margin=new Thickness(0);shortcut.Padding=new Thickness(5,1,5,2);
+            shortcut.SetResourceReference(Button.ForegroundProperty,"Glow");
+            shortcut.ToolTip=Tip(T("tip"));right.Children.Add(shortcut);
+        }else if(Writable(i))right.Children.Add(Picker(i));
         else right.Children.Add(Text(T("readonly"),16,"#E4DAB4"));
         Right(line,right);
         string text=i==76?Label("N")+" + "+Label("E"):KeyLabel(native[i]);
@@ -311,9 +314,9 @@ public sealed partial class Manager {
         row.MouseEnter+=(s,e)=>row.Background=Grad(blue?"#703D739D":"#6E90872B","#171F2312",0);
         row.MouseLeave+=(s,e)=>PaintRow(row,i);
     }
-    bool Changed(int i){return i==76?Changed(0)||Changed(1):Effective(data,i,weapon)!=native[i];}
+    bool Changed(int i){return i==76?QuickRoute()!=null:Effective(data,i,weapon)!=native[i];}
     void PaintRow(Border row,int i){
-        if(issues.ContainsKey(i)||i==76&&(issues.ContainsKey(0)||issues.ContainsKey(1)))row.Background=Grad("#634E210B","#31602A11",0);
+        if(issues.ContainsKey(i))row.Background=Grad("#634E210B","#31602A11",0);
         else if(Changed(i))row.SetResourceReference(Border.BackgroundProperty,"Row");
         else row.Background=ColorOf("#350A0B0D");
     }
@@ -336,7 +339,7 @@ public sealed partial class Manager {
             foreach(Border row in rows){
                 if(!(row.Tag is int))continue;
                 int id=(int)row.Tag;
-                bool bad=id==76?issues.ContainsKey(0)||issues.ContainsKey(1):issues.ContainsKey(id);
+                bool bad=issues.ContainsKey(id);
                 var dot=dots[id];
                 string mark=bad?"!":Changed(id)?"◆":"◇";
                 if(dot.Text!=mark){
@@ -344,7 +347,7 @@ public sealed partial class Manager {
                     dot.SetResourceReference(GameLabel.ForegroundProperty,bad?"Alert":mark=="◆"?"Glow":"Rim");
                     if(!row.IsMouseOver)PaintRow(row,id);
                 }
-                if(id==76){SetPicker(first,0);SetPicker(second,1);continue;}
+                if(id==76){shortcut.Content=ShortcutCaption();continue;}
                 if(entries.ContainsKey(id))SetPicker(entries[id],id);
                 string details=actionIds[id];
                 if(sharedNotes.ContainsKey(id))details=String.Join("\n",sharedNotes[id])+"\n"+details;

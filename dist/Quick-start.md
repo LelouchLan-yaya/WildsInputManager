@@ -1,4 +1,4 @@
-# Wilds Input Manager · 0.16.2
+# Wilds Input Manager · 0.17.0
 
 A community-made controller editor for Monster Hunter Wilds and Ascendance on Windows x64 with .NET Framework 4.8. The two games keep separate settings. The editor does not need to stay open during play.
 
@@ -8,7 +8,7 @@ Close the game and editor, replace the EXE and update both Lua scripts for each 
 2. Select **Wilds** or **Ascendance**. Open **Manage game** and check the installation path. If needed, locate the correct MonsterHunterWilds.exe. Close the game before installing anything.
 3. If you already have a working REFramework, you can keep it. Otherwise, use **Install or repair REFramework 01240** to install the bundled unofficial build. Check the displayed game and confirm. See [Third-party.md](Third-party.md) for the tested builds, license and checksum.
 4. Click **Install or update scripts** if offered. The editor installs its two Lua scripts separately. Pick a preset, review any conflicts and save. Launch the game through Steam.
-5. **?** reopens the guide. Try a binding in step 7. Stop after step 9 or continue to the input and direction examples. Practice leaves your settings unchanged. **New** uses the shoulder buttons for attacks. Hold **SHARE** on either PlayStation layout for the radial menu. On controllers without a touch pad, hold the right face button instead. The two editable presets are separate from the profile library.
+5. **?** reopens the guide. The first five steps cover the game, controller, installation, presets and saving. Continue for hands-on practice and advanced options. Practice leaves your settings unchanged. **New** uses the shoulder buttons for attacks. Hold **SHARE** on either PlayStation layout for the radial menu. On controllers without a touch pad, hold the right face button instead. The two editable presets are separate from the profile library.
 6. The full list opens first. The 30° filter uses the displayed stage or combo parameter. Neither predicts the maximum initial turn. In Ascendance, use Boost to see all 204 stages. Experimental rows request one native stick turn on entry. Some stages may reject or override it.
 7. **Dive grace** is off by default. With your weapon sheathed, sprint away from the monster. Keep the stick in that direction while sliding from Sprint to Evade. Sprint stays held briefly after release even without an evade. Start with 120 ms and adjust between 30 and 250 ms. The game checks whether a dive is possible. Dive grace and the extra turn stages have offline tests only.
 
@@ -17,6 +17,19 @@ Close the game and editor, replace the EXE and update both Lua scripts for each 
 Update both scripts with the game closed, then launch once. While playing, choose the running game, make a change and save. Return to the game if it pauses in the background. The editor confirms the change after both scripts reply. Startup and scene transitions can delay confirmation.
 
 Saving updates the current layout, weapon overrides and turn settings. Slider changes affect the next move. To restore native input and suspend turn correction, disable the mod in the editor and save. Exporting a profile alone won't change the game. If the game reports an error, correct the layout and save again. The previous file is available as `WildsInputManager.json.bak` in the game's `reframework/data` folder.
+
+## Controller shortcuts and diagnostics
+
+Open **Pad editor** next to the controller selector. Physical input lights up buttons. Click a diagram button to see and edit its actions, even offline. System controls are decorative. Some drivers combine or hide inputs.
+
+1. Select **Combo Attack** on the main page. The suggested shortcut uses a left stick click to send both normal attacks. The normal attack bindings remain independent. No shortcuts are added until you apply one.
+2. Choose a weapon or all weapons, then drawn, sheathed or both. Change the trigger with the selectors or toggle diagram buttons. **Keep original input** also sends the original gameplay action. Otherwise the shortcut suppresses eligible source actions while it matches.
+3. Click **Apply**, then save the configuration. Open **Shortcuts** to rename, disable or delete rules. Full profiles include shortcuts. Switching button presets preserves them.
+4. For a custom shortcut, pick one to three buttons and up to three simultaneous outputs. On Xbox 360, for example, bind LSB to the physical outputs RB, Y and B. Physical outputs include eligible actions currently bound to each button. Named outputs follow the actions across remaps.
+
+Up to 64 rules are supported. Longer triggers take priority, then weapon, state and list order. Only one rule matches at once. Previously pressed buttons can register before a chord completes. Shortcuts never cancel an existing move or run sequences. The game keeps its own action prompts. Test in training first. The new routing has offline coverage only.
+
+Use **Diagnostics** in the guide or game management. Check the selected directory, framework, scripts, saved configuration, game response and conflicts. The report is read-only. After saving, return to the running game before checking for a fresh response. A detected button may have no usable game action. Reassign it or try another button outside menus, mounts and the radial menu.
 
 ## Action tabs and combo input
 

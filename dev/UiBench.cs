@@ -56,6 +56,13 @@ public sealed partial class Manager {
         Timed("guide-open",5,i=>{if(guideOpen){HidePanel();BenchLayout();}Guide();});
         Timed("guide-next",19,i=>tourIndex.SelectedIndex=i+1);
         HidePanel();BenchLayout();
+        Timed("pad-art",1,i=>Housing(data.style,blue));
+        Timed("pad-open",5,i=>{Studio(false);BenchLayout();HidePanel();});
+        Studio(false);BenchLayout();
+        DeliverPad(0);BenchLayout();
+        Timed("pad-idle",120,i=>DeliverPad(0));
+        Timed("pad-change",100,i=>DeliverPad(i%2==0?17:0));
+        HidePanel();BenchLayout();
         Timed("weapons",5,i=>{WeaponPanel();BenchLayout();HidePanel();});
         Timed("turns",5,i=>{DirectionPage();BenchLayout();HidePanel();});
         Timed("turns-all",3,i=>{DirectionPage();BenchLayout();ControlsOf<Button>(overlay).Single(b=>b.Name=="AdvancedFilter").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));BenchLayout();HidePanel();});

@@ -17,14 +17,14 @@ public sealed partial class Manager {
         int next=index==6?4:6;
         old.SelectedIndex=next;
         SelectPage("all");screen.UpdateLayout();
-        if(visiblePage!=all||entries[0].SelectedIndex!=next||first.SelectedIndex!=next||
+        if(visiblePage!=all||entries[0].SelectedIndex!=next||
             rowViewport.VerticalOffset>.5||!entries[0].IsDescendantOf(screen))throw new Exception("stale action list");
         // A hidden selector must never change the active page.
         old.SelectedIndex=index;
         if(entries[0].SelectedIndex!=next||Effective(data,0,weapon)!=VisibleChoices(0)[next])throw new Exception("hidden selector changed layout");
         entries[0].SelectedIndex=index;
         SelectPage("frequent");screen.UpdateLayout();
-        if(entries[0].SelectedIndex!=index||first.SelectedIndex!=index)throw new Exception("stale favorite");
+        if(entries[0].SelectedIndex!=index)throw new Exception("stale favorite");
         data=json.Deserialize<Layout>(snapshot);dirty=pending;UpdateView("tip",false);SelectPage("all");
     }
     void TestBuffer(string dir){

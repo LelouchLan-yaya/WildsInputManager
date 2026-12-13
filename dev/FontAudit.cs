@@ -105,7 +105,7 @@ public sealed partial class Manager{
       Guide();for(int j=0;j<tourIndex.Items.Count;j++){tourIndex.SelectedIndex=j;CheckView("tour-"+j);}HidePanel();
       foreach(var group in sections){SelectPage(group);CheckView("category-"+group);}
       SelectPage("frequent");
-      first.SelectedIndex=Array.IndexOf(VisibleChoices(0),"TOUCH");second.SelectedIndex=Array.IndexOf(VisibleChoices(1),"CREATE");CheckView("links");
+      Studio(true);CheckView("shortcut");HidePanel();Studio(false);CheckView("controller");HidePanel();Diagnostics();CheckView("diagnostics");HidePanel();
       Choose("CREATE");UpdateView("tip",false);
       ChangeEdition(1);CheckView("asc");SelectPage("boost");CheckView("boost");
       SelectPage("combat");CheckView("ascDrawn");SelectPage("pet");CheckView("ascPet");

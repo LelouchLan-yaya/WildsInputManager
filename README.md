@@ -18,6 +18,9 @@
 | --- | --- |
 | 只改拔刀后的输入 | 在「拔刀后」按动作选键。原版已经共用的按键会保留共用关系 |
 | 切换武器时自动换键 | 先设置「通用」，再选武器，只改有差异的动作。支持全部 14 种武器 |
+| 想用一颗键发动组合攻击 | 点「组合攻击」，选触发键，决定是否保留原功能，再应用并保存 |
+| 想知道某颗键控制什么 | 打开「手柄编辑」，点选手柄图上的按键 |
+| 保存后没有效果 | 在「游戏管理」运行「一键诊断」，检查当前游戏和脚本回执 |
 | 两个攻击键按不齐 | 打开「优化组合键出招」。从 40 毫秒试起，单按觉得慢就调低 |
 | 从奔跑滑到回避 | 开启「飞扑宽限」，收刀后背向怪物奔跑，保持方向滑到回避键。可从 120 毫秒试起 |
 | 集中时用左摇杆调整起手方向 | 打开「出招方向修正」，勾选招式并调整准星恢复时机。默认关闭 |
@@ -34,7 +37,7 @@
 
 ## 安装
 
-**从 0.16.1 升级**时，请先退出游戏和管理器，替换 EXE，再到「游戏管理」为每款游戏更新两份 Lua 脚本。原配置与可用的 REFramework 可以保留。
+**升级到 0.17.0**时，请先退出游戏和管理器，替换 EXE，再到「游戏管理」为每款游戏更新两份 Lua 脚本。原配置与可用的 REFramework 可以保留。
 
 需要 Windows x64、.NET Framework 4.8 和 Steam 版游戏。界面支持 15 种语言，提供五套手柄图标。仅修改手柄输入。
 
@@ -42,6 +45,8 @@
 2. 选手柄和游戏。游戏内图标选同一编号，先还原 Steam Input 和手柄软件里的按键交换。
 3. 退出游戏，打开「游戏管理」核对目录。可保留正在正常工作的 REFramework，也可以选择安装随包提供的非官方兼容版。
 4. 点「安装或更新脚本」，选预设，勾选「启用改键」并保存。从 Steam 启动游戏。
+
+快捷映射仅完成离线验证，建议先在训练场试用。详见[快捷映射与诊断](dist/使用说明.md#单键发动组合攻击)。
 
 之后可以在游戏运行时修改配置。切回游戏，等管理器显示「游戏已应用配置」。管理器可随时关闭。点右上角 **?** 可重看教学。
 
@@ -55,7 +60,7 @@
 
 Remap controller actions for **Monster Hunter Wilds** and **Ascendance** while keeping menu navigation intact. Set a shared layout, override it per weapon and switch automatically when you equip a different weapon. Save changes while playing, adjust the two-button input window, or choose when Focus Mode regains control of your facing.
 
-Upgrading to 0.16.2? Close the game and editor, replace the EXE and update both Lua scripts for each game. Dive grace and experimental turn stages are off by default and have only been tested offline.
+Upgrading to 0.17.0? Close the game and editor, replace the EXE and update both Lua scripts for each game. Dive grace and experimental turn stages are off by default and have only been tested offline.
 
 [Download the Unified ZIP](https://github.com/LelouchLan-yaya/WildsInputManager/releases/latest) · [Installation and controls](dist/Quick-start.md) · [Compatibility](dist/Third-party.md)
 

@@ -284,7 +284,7 @@ def buffer_cases(layout):
     raw._Keys=array()
     local v={_Keys=array()}
     local merged={_Keys=array()}
-    for i=0,14 do raw._Keys[i]=key();v._Keys[i]=key();merged._Keys[i]=key() end
+    for i=0,85 do raw._Keys[i]=key();v._Keys[i]=key();merged._Keys[i]=key() end
 
     local old=m.call
     m.call=function(self,n,...)
@@ -439,6 +439,60 @@ def buffer_cases(layout):
     g.slide(5,".","T",".");g.slide(5,"H",".","H");g.slide(5,"R",".","R")
     print("PASS: sprint continuity, release, slide, expiry, guards, combo isolation, hot toggle",g.report.edition)
 
+    action=dict(title="test",on=True,keep=False,scope="all",phase="drawn",input=["L3"],output=["ATTACK_00","ATTACK_01"])
+    update(routes=[action])
+    assert g.report.routeCount==1 and not g.report.routeMissing and not g.report.bufferError
+    lua.execute("""
+    function mapped(source,expect,option)
+        time=time+.012
+        local c,h,m,v,raw=diveCtrl,diveHunter,diveManager,diveVirtual,diveRaw
+        local function put(id,flag)
+            for _,keys in ipairs({v._Keys,raw._Keys}) do
+                local k=diveKey()
+                keys[id]=k
+                k._On=flag=="T" or flag=="H";k._RawOn=k._On;k._OnTrigger=flag=="T"
+                k._OffTrigger=flag=="R";k._AnalogValue=k._On and 1 or 0
+            end
+        end
+        for i=0,85 do put(i,source[i]) end
+        if option then option(c,h,m,v,raw) end
+        preChord({[2]=c})
+        for id,flag in pairs(expect) do
+            assert(diveFlags(v._Keys[id])==flag, id.." got "..diveFlags(v._Keys[id]).." expected "..flag.." "..tostring(report.bufferError))
+        end
+        assert(postChord(97)==97)
+        for i=0,85 do
+            assert(diveFlags(v._Keys[i])==(source[i] or ".") and diveFlags(raw._Keys[i])==(source[i] or "."))
+        end
+        c.owner=nil;h.sheathed=false;h.ride=false;m.style=2;v._SealAll=false
+    end
+    mapped({[10]="T"},{[0]="T",[1]="T",[10]="."})
+    mapped({[10]="H"},{[0]="H",[1]="H",[10]="."})
+    mapped({[10]="R"},{[0]="R",[1]="R"})
+    for _,fn in ipairs({
+        function(c,h)h.sheathed=true end, function(c,h)h.ride=true end,
+        function(c,h,m)m.style=1 end, function(c,h,m,v)v._SealAll=true end,
+        function(c,h,m,v)v._Keys[1]._IsSealed=true end,
+        function(c)c.owner={} end
+    }) do mapped({[10]="T"},{[0]=".",[10]="T"},fn) end
+    mapped({[10]="T",[14]="H"},{[0]=".",[10]="T"})
+    """)
+    scoped=dict(action,keep=True,scope="wp03",output=["ATTACK_00","ATTACK_01","@R2"])
+    multi=dict(action,input=["L3","R1","L1"],output=["DODGE"])
+    update(routes=json.loads(json.dumps([action,scoped,multi])))
+    assert g.report.routeCount==3 and not g.report.routeMissing,(g.report.routeCount,g.report.note,g.report.rejectedRevision,g.report.rejection,g.report.bufferError,g.report.routeMissing)
+    lua.execute("""
+    mapped({[10]="T"},{[0]="T",[1]="T",[2]="T",[10]="T"})
+    mapped({[10]="H",[0]="H",[1]="T"},{[0]=".",[1]=".",[7]="T",[10]="."})
+    mapped({},{[7]="R"})
+    """)
+    for bad in ([action,action],[dict(action,input=['LU'])],[dict(action,output=['UI_DECIDE'])],[dict(action,output=['DODGE']*2)]):
+        assert update(routes=bad)==g.report.rejectedRevision
+    update(routes=[dict(action,phase='free')])
+    lua.execute('mapped({[10]="T"},{[0]="T"},function(c,h)h.sheathed=true end)')
+    update(routes=[])
+    lua.execute('mapped({[10]="T"},{[0]=".",[10]="T"})')
+    print('PASS: simultaneous outputs, trigger priority, source policy, weapon, phase, guards and removal',g.report.edition)
     print('PASS: frame pairing, tap release, restoration, input guards, hot reload and fault handling',g.report.edition)
 buffer_cases(basecfg)
 def betaCase(c):

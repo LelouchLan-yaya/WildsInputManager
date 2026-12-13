@@ -14,12 +14,13 @@ using System.Collections.Generic;
 using Microsoft.Win32;
 using System.Diagnostics;
 
-[assembly: System.Reflection.AssemblyVersion("0.16.2.0")]
+[assembly: System.Reflection.AssemblyVersion("0.17.0.0")]
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.8")]
 [assembly: System.Reflection.AssemblyProduct("Wilds Input Manager")]
 
 public sealed class Layout {
     public Layout(){comboMs=40;diveMs=120;}
+    public List<Manager.Route> routes{get;set;}
     public bool diveGrace{get;set;}
     public int diveMs{get;set;}
     public bool comboBuffer{get;set;}
@@ -55,7 +56,7 @@ public sealed partial class Manager : Window {
         Layout v;
         try{v=json.Deserialize<Layout>(s);}
         catch(Exception){throw new IOException(T("invalid"));}
-        if(v==null||v.diveMs<30||v.diveMs>250||v.diveMs%10!=0||v.comboMs<10||v.comboMs>100||v.comboMs%5!=0||!ValidTurns(v.turns)||!ValidExtras(v)||v.style<0||v.style>=labels.Length||v.bindings==null||v.bindings.Count!=14||
+        if(v==null||v.diveMs<30||v.diveMs>250||v.diveMs%10!=0||v.comboMs<10||v.comboMs>100||v.comboMs%5!=0||!ValidRoutes(v.routes)||!ValidTurns(v.turns)||!ValidExtras(v)||v.style<0||v.style>=labels.Length||v.bindings==null||v.bindings.Count!=14||
            !key.All(k=>v.bindings.ContainsKey(k)&&v.bindings.ContainsValue(k))||
            !json.Deserialize<Dictionary<string,object>>(s).ContainsKey("enabled"))
             throw new IOException(T("invalid"));
@@ -83,6 +84,8 @@ public sealed partial class Manager : Window {
     }
     sealed class Receipt{
         public string revision{get;set;} public string edition{get;set;} public string state{get;set;}
+        public int? routeCount{get;set;}
+        public int[] routeMissing{get;set;}
         public int? comboMs{get;set;}
         public int? diveMs{get;set;}
         public string bufferError{get;set;}
@@ -95,7 +98,7 @@ public sealed partial class Manager : Window {
             using(var reader=new StreamReader(stream,Encoding.UTF8))return json.Deserialize<Receipt>(reader.ReadToEnd());
         }catch(Exception){return null;} // May be between writes. Try again on the next tick.
     }
-    static string LiveResult(string path,string game,string revision,int expectMs=0,int expectDive=0){
+    static string LiveResult(string path,string game,string revision,int expectMs=0,int expectDive=0,int expectRoutes=0){
         var pad=ReceiptAt(Path.ChangeExtension(path,"status.json"));
         if(pad==null||pad.edition!=game)return null;
         if(pad.rejectedRevision==revision)return "hotFailed";
@@ -107,6 +110,7 @@ public sealed partial class Manager : Window {
         if(turn.state=="error")return "hotTurns";
         if(turn.state!=(pad.state=="off"?"off":"active"))return null;
         if(!String.IsNullOrEmpty(pad.bufferError)||(pad.comboMs??0)!=expectMs||(pad.diveMs??0)!=expectDive)return "hotBuffer";
+        if((pad.routeCount??0)!=expectRoutes||pad.routeMissing!=null&&pad.routeMissing.Length>0)return "mapFailed";
         return pad.state=="check_icons"?"hotIcons":"hotOK";
     }
     System.Windows.Threading.DispatcherTimer watching;
@@ -121,7 +125,7 @@ public sealed partial class Manager : Window {
         watching=new System.Windows.Threading.DispatcherTimer{Interval=TimeSpan.FromMilliseconds(420)};
         watching.Tick+=(o,e)=>{
             if(dirty||currentNote!=note||path!=file||game!=EditionName){StopWatching();return;}
-            var result=LiveResult(path,game,revision,expectMs,expectDive);
+            var result=LiveResult(path,game,revision,expectMs,expectDive,ActiveRoutes(data));
             if(result==null&&elapsed.Elapsed.TotalSeconds<60)return;
             StopWatching();
             currentNote=()=>T(result??"hotTimeout");
@@ -192,7 +196,7 @@ public sealed partial class Manager : Window {
         if(weapon<0){
             next.weapons=data.weapons;next.enabled=data.enabled;
             next.comboBuffer=data.comboBuffer;next.comboMs=data.comboMs;next.diveGrace=data.diveGrace;next.diveMs=data.diveMs;
-            next.turns=data.turns;next.learnTurns=data.learnTurns;
+            next.routes=data.routes;next.turns=data.turns;next.learnTurns=data.learnTurns;
             if(next.weapons!=null&&next.weapons.Count>0){next.schema=2;next.actions=new Dictionary<string,string>();}
             data=next;data.style=s;
         }else{
@@ -222,7 +226,7 @@ public sealed partial class Manager : Window {
         MakeWindow(testDirectory);
         Localize(languages.SelectedIndex);
         UpdateView(note,false);
-        Closed+=(o,e)=>StopWatching();
+        Closed+=(o,e)=>{StopWatching();StopPad();};
         Closing+=(o,e)=>{if(guideOpen)Remember("skip",never.IsChecked==true?"1":"0");if(dirty&&!ConfirmClose())e.Cancel=true;};
     }
     void RenderTest(string dir,string id,double scale=1){
@@ -234,13 +238,13 @@ public sealed partial class Manager : Window {
         var visited=new HashSet<ComboBox>();
         double start=rowViewport.VerticalOffset;
         for(int pass=0;pass<100;pass++){
-            foreach(var box in entries.Values.Concat(new[]{first,second}).Where(b=>b!=null&&b.IsDescendantOf(screen))){
+            foreach(var box in entries.Values.Where(b=>b!=null&&b.IsDescendantOf(screen))){
                 visited.Add(box);
                 if(box.Foreground!=Resources["Glow"]||box.FontSize!=(box.Width<100&&box.SelectedItem.ToString().Length>4?14:18))throw new Exception("inconsistent key "+id+" "+box.SelectedItem);
             }
             var heading=ControlsOf<GameLabel>(shell).Single(t=>t.Name=="buttonHeading");
             var axis=heading.TranslatePoint(new Point(heading.ActualWidth*.5,0),screen).X;
-            foreach(var box in entries.Values.Concat(new[]{first,second}).Where(b=>b!=null&&b.IsDescendantOf(screen))){
+            foreach(var box in entries.Values.Where(b=>b!=null&&b.IsDescendantOf(screen))){
                 var legend=box.Template.FindName("value",box) as GameLabel;
                 var pt=legend.TranslatePoint(new Point(legend.ActualWidth*.5,legend.ActualHeight*.5),box);
                 var mid=box.TranslatePoint(new Point(box.ActualWidth*.5,0),screen);
@@ -259,7 +263,7 @@ public sealed partial class Manager : Window {
             rowViewport.ScrollToVerticalOffset(rowViewport.VerticalOffset+rowViewport.ViewportHeight*.8);
             screen.UpdateLayout();
         }
-        if(visited.Count!=entries.Count+(first!=null?2:0))throw new Exception("unreachable action "+id+" "+visited.Count);
+        if(visited.Count!=entries.Count)throw new Exception("unreachable action "+id+" "+visited.Count);
         if(page=="all"){rowViewport.ScrollToVerticalOffset(start);screen.UpdateLayout();}
         if(Math.Abs(VisualTreeHelper.GetDpi(message).DpiScaleX-scale)>.005)throw new Exception("test dpi "+VisualTreeHelper.GetDpi(message).DpiScaleX+" wanted "+scale);
         var headerControls=new FrameworkElement[]{editionButtons[0],editionButtons[1],manageGame,languages,ControlsOf<Button>(shell).Single(b=>b.Name=="HelpButton")};
@@ -350,6 +354,9 @@ public sealed partial class Manager : Window {
                 }
                 wpf.light.Sample(wpf.presets[1]);wpf.RenderTest(dir,"hover",1.25);wpf.light.Stop();
                 wpf.ChangeEdition(1);wpf.RenderTest(dir,"blue",1.25);
+                wpf.data=NewButtons(2);wpf.UpdateView("tip",false);wpf.Studio(false);
+                wpf.padFrame(1|32);wpf.RenderTest(dir,"blue-switch",1.25);wpf.HidePanel();
+                wpf.data=NewButtons(0);wpf.UpdateView("tip",false);
                 wpf.RenderTest(dir,"small");wpf.RenderTest(dir,"menu",1.5);
                 wpf.RenderOptions(dir,wpf.entries[0],"keydrop");wpf.RenderOptions(dir,wpf.languages,"langdrop");
                 return 0;
@@ -370,13 +377,13 @@ public sealed partial class Manager : Window {
                 var dir=Path.GetFullPath(args[1]);Directory.CreateDirectory(dir);
                 if(ForCulture("zh-HK")!="zh-hant"||ForCulture("es-AR")!="es419"||ForCulture("es-ES")!="es"||ForCulture("sv-SE")!="en")throw new Exception("culture");
                 w.Choose("CREATE");w.entries[0].SelectedIndex=6;
-                if(Effective(w.data,0)!="R2"||w.first.SelectedIndex!=6||w.problems.Count==0)throw new Exception("combo or conflict");
-                w.second.SelectedIndex=4;
-                if(Effective(w.data,1)!="R1"||w.entries[1].SelectedIndex!=4)throw new Exception("linked attack");
+                if(Effective(w.data,0)!="R2"||w.problems.Count==0)throw new Exception("combo or conflict");
+                w.entries[1].SelectedIndex=4;
+                if(Effective(w.data,1)!="R1"||w.entries[1].SelectedIndex!=4)throw new Exception("independent attack");
                 w.weapon=1;w.UpdateView("tip",false);w.SelectPage("pet");w.entries[50].SelectedIndex=3;
                 if(Effective(w.data,50,1)!="S"||Effective(w.data,50)!="W")throw new Exception("profile split");
                 w.WeaponPanel();w.RenderTest(dir,"weapons");w.HidePanel();
-                w.TestDirection(dir);
+                w.TestStudio(dir);w.TestDirection(dir);
                 w.SelectPage("all");
                 if(w.entries.Count!=73)throw new Exception("advanced rows");
                 w.entries[20].SelectedIndex=2;w.entries[34].SelectedIndex=14;

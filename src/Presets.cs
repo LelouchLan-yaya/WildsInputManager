@@ -74,7 +74,7 @@ public sealed partial class Manager {
             var next=json.Deserialize<Layout>(json.Serialize(plan));
             next.weapons=data.weapons??next.weapons;next.enabled=data.enabled;
             next.comboBuffer=data.comboBuffer;next.comboMs=data.comboMs;next.diveGrace=data.diveGrace;next.diveMs=data.diveMs;
-            next.turns=data.turns;next.learnTurns=data.learnTurns;
+            next.routes=data.routes;next.turns=data.turns;next.learnTurns=data.learnTurns;
             if(next.weapons!=null&&next.weapons.Count>0){
                 next.schema=2;if(next.actions==null)next.actions=new Dictionary<string,string>();
             }
