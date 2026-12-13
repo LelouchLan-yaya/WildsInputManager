@@ -57,14 +57,14 @@
 
 ## 安装
 
-**升级到 0.17.0**时，请先退出游戏和管理器，替换 EXE，再到「游戏管理」为每款游戏更新两份 Lua 脚本。原配置与可用的 REFramework 可以保留。
+**升级到 0.17.1**　退出游戏和管理器，解压新版并运行其中的 EXE。选择「荒野」或「凌越」，点击主页下方的「更新脚本…」，核对游戏目录后点「更新脚本」。两款游戏分别检查。显示「脚本已安装」即可跳过。0.17.1 沿用 0.17.0 的两份脚本和内置框架。安装文件已包含在 EXE 中，无需联网。
 
 需要 Windows x64、.NET Framework 4.8 和 Steam 版游戏。界面支持 15 种语言，提供五套手柄图标。仅修改手柄输入。
 
 1. 在 [Releases](https://github.com/LelouchLan-yaya/WildsInputManager/releases/latest) 下载文件名以 **Unified.zip** 结尾的玩家包，解压后运行 `WildsInputManager.exe`。
 2. 选手柄和游戏。游戏内图标选同一编号，先还原 Steam Input 和手柄软件里的按键交换。
-3. 退出游戏，打开「游戏管理」核对目录。可保留正在正常工作的 REFramework，也可以选择安装随包提供的非官方兼容版。
-4. 点「安装或更新脚本」，选预设，勾选「启用改键」并保存。从 Steam 启动游戏。
+3. 退出游戏，在「游戏管理」核对目录。已有可用的 REFramework 可以保留。缺少框架时，点「安装框架」，可勾选「同时安装或更新改键脚本」并确认安装非官方兼容版。
+4. 按提示点「安装脚本」或「更新脚本」。只替换有差异的脚本，旧文件自动备份，已有配置保留。看到「脚本已安装」后选预设，勾选「启用改键」并保存。从 Steam 启动游戏。
 
 快捷映射仅完成离线验证，建议先在训练场试用。详见[快捷映射与诊断](dist/使用说明.md#单键发动组合攻击)。
 
@@ -82,7 +82,9 @@ Remap controller actions for **Monster Hunter Wilds** and **Ascendance** while k
 
 **New in 0.17.0** — Select any button in the Pad editor to see its actions. Set a shortcut for both standard attacks, or map one to three triggers to as many as five simultaneous inputs. Choose whether to keep the original input. Open Diagnostics under **?** to check your installation. The new shortcuts have passed offline tests for both games and still need in-game verification.
 
-Upgrading to 0.17.0? Close the game and editor, replace the EXE and update both Lua scripts for each game. Dive grace and experimental turn stages are off by default and have only been tested offline.
+**Upgrading to 0.17.1**　Close the game and editor. Extract the new ZIP and run the new EXE. Select Wilds or Ascendance, click **Update scripts…** at the bottom of the main screen, check the game folder and click **Update scripts**. Repeat for the other game if needed. Skip this step if you see **Scripts installed**. Version 0.17.1 includes the same two scripts and optional framework as 0.17.0. Both are bundled in the EXE for offline setup. If REFramework is missing, **Install framework** offers to install both scripts at the same time. Script updates leave existing configurations and frameworks intact.
+
+Dive grace and experimental turn stages are off by default and have only been tested offline.
 
 [Download the Unified ZIP](https://github.com/LelouchLan-yaya/WildsInputManager/releases/latest) · [Installation and controls](dist/Quick-start.md) · [Compatibility](dist/Third-party.md)
 

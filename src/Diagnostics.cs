@@ -33,6 +33,7 @@ public sealed partial class Manager {
         return T(result??"hotTimeout");
     }
     void Diagnostics(){
+        RefreshInstallation();
         var p=PanelBase("diagnose");
         Action<string,string,int> line=(title,value,status)=>{
             var box=new DockPanel{Margin=new Thickness(8,3,8,3)};
@@ -66,7 +67,7 @@ public sealed partial class Manager {
         line(T("tourCheck"),ScopeName(weapon)+"   ·   "+warnings.Count,warnings.Count>0?-1:1);
         if(warnings.Count>0)p.Children.Add(SmallButton("tourCheck",()=>ConflictWindow(warnings,false,true)));
         var bar=new UniformGrid{Columns=3,Margin=new Thickness(0,8,0,0)};
-        bar.Children.Add(SmallButton("gameManage",()=>{HidePanel();GamePanel();},true));
+        bar.Children.Add(SmallButton(SetupLabel(installState),()=>{HidePanel();GamePanel();},true));
         bar.Children.Add(SmallButton("diagnose",()=>{HidePanel();Diagnostics();}));
         bar.Children.Add(SmallButton("close",HidePanel));
         p.Children.Add(bar);PanelFor(p,false,(Button)bar.Children[2],true);

@@ -103,9 +103,11 @@ public sealed partial class Manager {
     void SetNote(Func<string> note){
         currentNote=note;
         string text=note();
-        if(text==T("tip")){
-            if((!sandbox||edition==1)&&!Linked())text=T("offline");
-            else if(useDiagram)text=T(fixedChoice?"releaseKey":"listenHelp");
+        if(!Linked()){
+            if(text==T("tip"))text=T(installState);
+            else if(text==T("offline")||text==T("changed"))text=(text==T("offline")?T("offline"):T("unsaved"))+"  ·  "+T(installState);
+        }else if(text==T("tip")){
+            if(useDiagram)text=T(fixedChoice?"releaseKey":"listenHelp");
             else if(page!="frequent"&&page!="combat"&&page!="all")text=T("step2");
         }
         message.Text=text;message.ToolTip=text.Length>75?Tip(text):null;

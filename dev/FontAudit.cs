@@ -103,6 +103,13 @@ public sealed partial class Manager{
       Library();CheckView("profiles");HidePanel();
       WeaponPanel();CheckView("weapons");HidePanel();
       GamePanel();CheckView("games");HidePanel();
+      Directory.CreateDirectory(Path.GetDirectoryName(ScriptPath(fake,scripts[0])));
+      foreach(var script in scripts)File.WriteAllText(ScriptPath(fake,script),"old");
+      RefreshInstallation();CheckView("scripts-differ");GamePanel();CheckView("update");HidePanel();
+      File.Delete(FrameworkPath(fake));RefreshInstallation();CheckView("no-framework");
+      GamePanel();CheckView("bundle");HidePanel();
+      foreach(var script in scripts)File.Delete(ScriptPath(fake,script));
+      File.WriteAllText(FrameworkPath(fake),"other");RefreshInstallation();
       DirectionPage();CheckView("turn");
       ControlsOf<Button>(overlay).Single(b=>b.Name=="AdvancedFilter").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));CheckView("all");HidePanel();
       Guide();for(int j=0;j<tourIndex.Items.Count;j++){tourIndex.SelectedIndex=j;CheckView("tour-"+j);}HidePanel();

@@ -224,6 +224,10 @@ public sealed partial class Manager{
         conflict=Btn("detected",()=>ConflictWindow(problems,false));conflict.Foreground=ColorOf("#FFB979");
         conflict.Padding=new Thickness(9,4,9,4);conflict.MaxWidth=188;conflict.Margin=new Thickness(4,0,0,0);
         Right(status,conflict);
+        setupAction=SmallButton("gameManage",GamePanel,true);
+        setupAction.Name="SetupAction";setupAction.MaxWidth=170;
+        setupAction.VerticalAlignment=VerticalAlignment.Center;
+        Right(status,setupAction);
         message.MaxLines=3;
         message.Foreground=Brushes.White;message.FontSize=16;message.Margin=new Thickness(3,1,0,1);
         status.Children.Add(message);info.Children.Add(status);

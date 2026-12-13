@@ -92,21 +92,24 @@ public sealed partial class Manager {
         var b=Embedded(name);
         return new FileInfo(path).Length==b.Length && File.ReadAllBytes(path).SequenceEqual(b);
     }
+    static string ScriptState(string dir){
+        try{
+            int missing=scripts.Count(n=>!File.Exists(ScriptPath(dir,n)));
+            if(missing>0)return missing==scripts.Length?"noScripts":"partialScripts";
+            return scripts.All(n=>CurrentScript(ScriptPath(dir,n),n))?"scriptsReady":"otherScripts";
+        }catch(IOException){return "failed";}catch(UnauthorizedAccessException){return "failed";}
+    }
     static string InspectGame(string dir,int i){
         if(!IsGame(dir,i))return "missingGame";
         if(!File.Exists(Path.Combine(dir,"dinput8.dll")))return "missingRE";
-        try{
-            if(scripts.Any(n=>!File.Exists(ScriptPath(dir,n))))return "noScripts";
-            if(!scripts.All(n=>CurrentScript(ScriptPath(dir,n),n)))return "otherScripts";
-            return "scriptsReady";
-        }catch(IOException){return "failed";}catch(UnauthorizedAccessException){return "failed";}
+        return ScriptState(dir);
     }
     // Stage both resources first, retain replaced Lua files outside autorun and
     // roll back a partial update. Existing settings and framework are never replaced.
     static void InstallFiles(string dir,int i,Layout initial){
         if(i!=edition||!IsGame(dir,i)||!SamePath(root,dir))throw new IOException(T("wrongFolder"));
         string state=InspectGame(dir,i);
-        if(state!="noScripts"&&state!="otherScripts"&&state!="scriptsReady")throw new IOException(T(state));
+        if(state!="noScripts"&&state!="partialScripts"&&state!="otherScripts"&&state!="scriptsReady")throw new IOException(T(state));
         var cfg=ConfigPath(dir);
         if(File.Exists(cfg)&&!ConfigMatches(Read(cfg)))throw new IOException(T("otherEdition"));
         string token=Guid.NewGuid().ToString("N");
@@ -127,7 +130,7 @@ public sealed partial class Manager {
                 done.Add(n);
             }
             if(InspectGame(dir,i)!="scriptsReady")throw new IOException(T("failed"));
-            if(!File.Exists(cfg)){
+            if(initial!=null&&!File.Exists(cfg)){
                 // New installs only. Never replace settings supplied by the player.
                 var temp=cfg+"."+token+".tmp";
                 try{Save(temp,initial);File.Move(temp,cfg);}

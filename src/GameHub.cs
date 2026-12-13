@@ -9,7 +9,24 @@ using WildsUI;
 
 public sealed partial class Manager {
     readonly Button[] editionButtons=new Button[2];
-    Button manageGame;
+    Button manageGame,setupAction;
+    static string SetupLabel(string state){
+        switch(state){
+            case "missingGame":return "locateShort";
+            case "missingRE":return "installRE";
+            case "noScripts":return "installLua";
+            case "partialScripts":case "otherScripts":return "updateLua";
+            default:return "gameManage";
+        }
+    }
+    void RefreshInstallation(){
+        installState=InspectGame(root,edition);
+        RefreshHeader();
+        if(currentNote!=null){
+            if(Linked()&&currentNote()==T("offline"))SetNote(()=>T("tip"));
+            else SetNote(currentNote);
+        }
+    }
     GameLabel connection;
     string installState;
     static string EditionLabel(int i){
@@ -46,6 +63,9 @@ public sealed partial class Manager {
             b.SetResourceReference(Button.ForegroundProperty,active?"Glow":"Rim");
             b.ToolTip=Tip(EditionLabel(i)+"\n"+ConfigPath(targets[i]));
         }
+        setupAction.Visibility=Linked()?Visibility.Collapsed:Visibility.Visible;
+        setupAction.Content=T(SetupLabel(installState))+"…";
+        setupAction.ToolTip=Tip(T("gameManage")+"  ·  "+EditionLabel(edition)+"\n"+T(installState));
         connection.Text=T(installState);
         connection.SetResourceReference(Control.ForegroundProperty,Linked()?"Glow":"Gold");
         connection.ToolTip=Tip(connection.Text+"\n"+root);
@@ -78,11 +98,15 @@ public sealed partial class Manager {
         return busy;
     }
     void InstallSelected(){
-        if(sandbox||GameOpen(true))throw new IOException(T("exitGame"));
-        if(dirty)throw new IOException(T("unsaved"));
-        InstallFiles(root,edition,data);
-        HidePanel();ReloadTarget();
-        UpdateView("scriptsReady",false);
+        if(!sandbox&&GameOpen(true))throw new IOException(T("exitGame"));
+        InstallFiles(root,edition,dirty?null:data);
+        FinishSetup();
+    }
+    void FinishSetup(){
+        StopWatching();
+        HidePanel();
+        RefreshInstallation();
+        UpdateView(()=>T(installState)+(dirty?"  ·  "+T("unsaved"):""),false);
     }
     void StartSelected(){
         if(sandbox||GameOpen(false))throw new IOException(T("exitGame"));
@@ -92,30 +116,36 @@ public sealed partial class Manager {
         HidePanel();
     }
     void GamePanel(){
-        installState=InspectGame(root,edition);
-        RefreshHeader();
+        RefreshInstallation();
         var p=PanelBase("gameManage");
-        p.Children.Add(Btn("diagnose",()=>{HidePanel();Diagnostics();},false,false));
         var title=Text(EditionLabel(edition)+"     ·     "+T(installState),20,"#FFECB2",true);
         title.SetResourceReference(Control.ForegroundProperty,"Gold");p.Children.Add(title);
         var path=Text(root,16,"#FFFFFF");path.Margin=new Thickness(0,6,0,13);
         path.FlowDirection=FlowDirection.LeftToRight;path.ToolTip=Tip(file);p.Children.Add(path);
-        var browse=Btn("gameLocate",PickGame,false,false);
-        browse.Margin=new Thickness(0,3,0,10);p.Children.Add(browse);
+        var tools=new System.Windows.Controls.Primitives.UniformGrid{Columns=2,Margin=new Thickness(0,0,0,9)};
+        tools.Children.Add(SmallButton("gameLocate",PickGame,installState=="missingGame"));
+        tools.Children.Add(SmallButton("diagnose",()=>{HidePanel();Diagnostics();}));
+        p.Children.Add(tools);
         bool busy=!sandbox&&GameOpen(true);
         bool launchBusy=!sandbox&&GameOpen(false);
-        bool canInstall=installState=="noScripts"||installState=="otherScripts";
+        bool canInstall=installState=="noScripts"||installState=="otherScripts"||installState=="partialScripts";
         bool hasSteam=SteamMatch(root,edition);
         string help=installState=="missingGame"?T("wrongFolder")+"\n"+gameDirs[edition]+"\\"+gameExe:
-            busy?T("exitGame"):dirty?T("unsaved"):installState=="missingRE"?T("needFramework"):
-            canInstall?T("installNote"):!File.Exists(file)?T("save"):launchBusy?T("exitGame"):T("gameNote");
+            busy?T("exitGame"):installState=="missingRE"?T("needFramework"):
+            canInstall?T("installNote"):!Linked()?T(installState):dirty||!File.Exists(file)?T("save"):launchBusy?T("exitGame"):T("gameNote");
         var note=Text(help,16,"#FFF6DA");note.Margin=new Thickness(0,4,0,14);p.Children.Add(note);
-        FrameworkSection(p,busy);
+        if(IsGame(root,edition)){
+            var scriptState=installState=="missingRE"?ScriptState(root):installState;
+            var state=Caption("Lua   ·   "+T(scriptState),scriptState=="scriptsReady"?"Glow":"Gold",17);
+            state.ToolTip=Tip(String.Join("\n",scripts));p.Children.Add(state);
+        }
         if(canInstall){
-            var install=Btn("gameInstall",InstallSelected,true,false);
-            install.Margin=new Thickness(0,0,0,12);install.IsEnabled=!busy&&!dirty;
+            var install=Btn(SetupLabel(installState),InstallSelected,true,false);
+            install.Name="InstallScripts";
+            install.Margin=new Thickness(0,0,0,12);install.IsEnabled=!busy;
             p.Children.Add(install);
         }
+        FrameworkSection(p,busy);
         p.Children.Add(Filigree());
         var actions=new DockPanel{Margin=new Thickness(0,9,0,0)};
         var close=Btn("close",HidePanel,false,false);close.Margin=new Thickness(9,0,0,0);Right(actions,close);
@@ -127,5 +157,15 @@ public sealed partial class Manager {
         }
         p.Children.Add(actions);
         PanelFor(p,false,close,true);
+        // Poll only while waiting for a game to close. Recheck at write time.
+        if(!sandbox&&launchBusy){
+            var timer=new System.Windows.Threading.DispatcherTimer{Interval=TimeSpan.FromSeconds(2)};
+            p.Unloaded+=(s,e)=>timer.Stop();
+            timer.Tick+=(s,e)=>{
+                if(!p.IsVisible){timer.Stop();return;}
+                if(!GameOpen(false)||busy!=GameOpen(true)){timer.Stop();GamePanel();}
+            };
+            timer.Start();
+        }
     }
 }

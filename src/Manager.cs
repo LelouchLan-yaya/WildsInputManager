@@ -14,7 +14,7 @@ using System.Collections.Generic;
 using Microsoft.Win32;
 using System.Diagnostics;
 
-[assembly: System.Reflection.AssemblyVersion("0.17.0.0")]
+[assembly: System.Reflection.AssemblyVersion("0.17.1.0")]
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.8")]
 [assembly: System.Reflection.AssemblyProduct("Wilds Input Manager")]
 

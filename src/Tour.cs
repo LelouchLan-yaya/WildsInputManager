@@ -29,7 +29,7 @@ public sealed partial class Manager {
         return new[]{
             new Lesson("tourPrep","gameVersion",(FrameworkElement)editionButtons[0].Parent,T("tourIntro")+"\n"+T("tourGame")),
             new Lesson("tourPrep","device",device,T("iconTip")+" "+T("step1")),
-            new Lesson("tourPrep","gameManage",manageGame,T("guidePick")+"\n"+T("gameManage")+"  →  "+T("diagnose")),
+            new Lesson("tourPrep","gameManage",manageGame,T("guidePick")+"\n"+T("gameManage")+"  →  "+T(Linked()||installState=="failed"?"diagnose":SetupLabel(installState))),
             new Lesson("tourBasic","presets",(FrameworkElement)presets[1].Parent,T("tourPreset")+"\n"+NewHint()),
             new Lesson("tourBasic","save",apply,T("listenHelp")+" "+T("tourSave")),
             new Lesson("tourMore","language",languages,T("tourLang")),

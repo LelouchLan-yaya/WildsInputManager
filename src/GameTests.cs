@@ -120,6 +120,50 @@ public sealed partial class Manager {
         if(ControlsOf<CheckBox>(overlay).Any(b=>b.Tag is string&&b.IsChecked==true))throw new Exception("recommendations mutated settings");
         HidePanel();
     }
+    void TestSetupActions(int game){
+        if(!sandbox||game!=edition||File.Exists(file))throw new Exception("setup fixture");
+        string dll=FrameworkPath(root),first=ScriptPath(root,scripts[0]),second=ScriptPath(root,scripts[1]);
+        if(File.ReadAllText(dll)!="keep")throw new Exception("unexpected framework");
+        File.Delete(dll);
+        RefreshInstallation();
+        if(installState!="missingRE"||message.Text!=T("missingRE")||!setupAction.Content.ToString().Contains(T("installRE")))throw new Exception("framework action");
+        setupAction.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        RenderTest(home,"setup-framework-"+game);
+        if(ControlsOf<CheckBox>(overlay).Single(b=>b.Name=="WithScripts").IsChecked!=true)throw new Exception("missing bundle");
+        HidePanel();
+        Directory.CreateDirectory(second);
+        try{SetupComponents(root,game,"",null,true);throw new Exception("broken install accepted");}
+        catch(IOException){}catch(UnauthorizedAccessException){}
+        if(File.Exists(first)||File.Exists(dll)||File.Exists(file))throw new Exception("failed setup left partial install");
+        Directory.Delete(second);
+        dirty=true;
+        var pending=json.Serialize(data);
+        SetupComponents(root,game,"",null,true);
+        FinishSetup();
+        if(!Linked()||!dirty||pending!=json.Serialize(data)||File.Exists(file)||HashFile(dll)!=FixedHash)throw new Exception("dirty bundle");
+        File.WriteAllText(dll,"keep");
+        File.Delete(second);
+        RefreshInstallation();
+        if(installState!="partialScripts"||!setupAction.Content.ToString().Contains(T("updateLua")))throw new Exception("partial action");
+        File.WriteAllBytes(second,Embedded(scripts[1]));
+        File.WriteAllText(first,"old script");
+        UpdateView("tip",false);
+        RefreshInstallation();
+        if(installState!="otherScripts"||message.Text!=T("otherScripts")||setupAction.Visibility!=Visibility.Visible)throw new Exception("wrong version note");
+        SetNote(()=>T("offline"));
+        if(!message.Text.Contains(T("otherScripts"))||message.Text.Contains(T("noScripts")))throw new Exception("misleading offline note");
+        RenderTest(home,"setup-update-"+game);
+        setupAction.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        RenderTest(home,"setup-panel-"+game);
+        var update=ControlsOf<Button>(overlay).Single(b=>b.Name=="InstallScripts");
+        if(!update.IsEnabled||update.Content.ToString()!=T("updateLua"))throw new Exception("update not available");
+        update.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        if(!Linked()||!dirty||pending!=json.Serialize(data)||File.Exists(file)||File.ReadAllText(dll)!="keep"||
+           setupAction.Visibility!=Visibility.Collapsed||!message.Text.Contains(T("unsaved")))throw new Exception("update changed settings");
+        File.Delete(first);File.Delete(second);
+        dirty=false;ReloadTarget();
+        if(installState!="noScripts"||message.Text!=T("noScripts")||!setupAction.Content.ToString().Contains(T("installLua")))throw new Exception("install action");
+    }
     void TestGameHub(){
         if(!sandbox)throw new Exception("test only");
         var path=Path.Combine(home,"Libraries-"+Guid.NewGuid().ToString("N").Substring(0,6));
@@ -144,7 +188,7 @@ public sealed partial class Manager {
             if(i!=edition)editionButtons[i].RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             else ReloadTarget();
             if(installState!="noScripts"||edition!=i||data.edition!=EditionName||!data.enabled)throw new Exception("switch");
-            TestFramework();GamePanel();RenderTest(home,"install"+i);HidePanel();
+            TestFramework();TestSetupActions(i);GamePanel();RenderTest(home,"install"+i);HidePanel();
             InstallFiles(root,i,data);ReloadTarget();
             if(!Linked()||!ConfigMatches(Read(file)))throw new Exception("install");
             var rev=Save(file,data);

@@ -27,7 +27,6 @@ public sealed partial class Manager {
     }
     void DeployFramework(string dir,int game,string expected,string restore){
         if(game!=edition||!SamePath(dir,root)||!IsGame(dir,game))throw new IOException(T("wrongFolder"));
-        if(dirty)throw new IOException(T("unsaved"));
         if(!sandbox&&GameOpen(true))throw new IOException(T("exitGame"));
         string dest=FrameworkPath(dir),folder=RecoveryDir(dir,game);
         string old=HashFile(dest);
@@ -71,29 +70,61 @@ public sealed partial class Manager {
             if(!File.Exists(backup)&&File.Exists(backup+".sha256"))File.Delete(backup+".sha256");
         }
     }
+    // A joint install is offered only when no framework file exists.
+    void SetupComponents(string dir,int game,string expected,string restore,bool withScripts){
+        if(withScripts&&(expected.Length!=0||restore!=null))throw new IOException(T("failed"));
+        DeployFramework(dir,game,expected,restore);
+        if(!withScripts)return;
+        try{
+            if(!sandbox&&GameOpen(true))throw new IOException(T("exitGame"));
+            InstallFiles(dir,game,dirty?null:data);
+        }catch{
+            var dest=FrameworkPath(dir);
+            if((sandbox||!GameOpen(true))&&HashFile(dest)==FixedHash)File.Delete(dest);
+            throw;
+        }
+    }
     void FrameworkSection(StackPanel p,bool busy){
         if(!IsGame(root,edition))return;
         var dir=root;int game=edition;
-        string current=HashFile(FrameworkPath(dir));
-        bool ready=current==FixedHash;
+        string current;
+        try{current=HashFile(FrameworkPath(dir));}
+        catch(Exception ex){
+            if(!(ex is IOException||ex is UnauthorizedAccessException))throw;
+            p.Children.Add(Caption("dinput8.dll  ·  "+T("failed"),"Alert"));return;
+        }
+        bool ready=current==FixedHash,missing=current.Length==0;
         string previous=ready?LatestFramework(dir,game):null;
-        var state=Text((ready?FrameworkName:"REFramework")+"    ·    "+T(ready?"reReady":current.Length==0?"missingRE":"reOther"),17,ready?"#DEFFA4":"#F8D994",true);
-        state.ToolTip=Tip("SHA-256\n"+(current==""?FixedHash:current));
-        state.Margin=new Thickness(0,1,0,6);p.Children.Add(state);
+        var state=Caption((ready?FrameworkName:missing?"REFramework":"dinput8.dll")+"   ·   "+
+            T(ready?"reReady":missing?"missingRE":"reOther"),ready?"Glow":missing?"Gold":"Title",17);
+        state.ToolTip=Tip("SHA-256\n"+(missing?FixedHash:current));
+        p.Children.Add(state);
         if(ready&&previous==null)return;
-        var action=ready?"reRestore":"reInstall";
+        CheckBox bundle=null;
+        if(missing&&ScriptState(dir)!="scriptsReady"){
+            bundle=new CheckBox{Name="WithScripts",IsChecked=true,Content=T("withScripts"),IsEnabled=!busy,
+                FontSize=16,Margin=new Thickness(4,3,0,10),ToolTip=Tip(T("installNote"))};
+            p.Children.Add(bundle);
+        }
+        if(!ready&&!missing)p.Children.Add(Caption(T("keepRE"),"Rim",15));
+        var action=ready?"reRestore":missing?"installRE":"reInstall";
         string path=previous??RecoveryDir(dir,game);
         var change=Btn(action,()=>{
             if(sandbox)return;
-            string question=FrameworkName+"   ·   "+EditionLabel(game)+"\n"+FrameworkPath(dir)+"\n\n"+T("reNote")+"\n"+path+
+            bool both=bundle!=null&&bundle.IsChecked==true;
+            string summary=both?T("withScripts")+"\n"+T("installNote")+"\n\n":"";
+            string question=EditionLabel(game)+"   ·   "+(ready?T("reRestore"):FrameworkName)+"\n"+FrameworkPath(dir)+"\n\n"+
+                summary+(ready?T("reRestore"):T("reNote"))+"\n"+path+
                 "\n\nSHA-256\n"+(previous==null?FixedHash:HashFile(previous));
             if(MessageBox.Show(this,question,T(action),MessageBoxButton.OKCancel,MessageBoxImage.Question,MessageBoxResult.Cancel)!=MessageBoxResult.OK)return;
-            DeployFramework(dir,game,current,previous);
-            HidePanel();installState=InspectGame(root,edition);RefreshHeader();GamePanel();
-        },!ready,false);
-        if(!ready)change.Content=T(action)+"  01240";
-        change.IsEnabled=!busy&&!dirty;
-        change.ToolTip=Tip(T("reNote")+"\n"+path);
+            try{SetupComponents(dir,game,current,previous,both);}
+            catch{GamePanel();throw;}
+            if(both)FinishSetup();else GamePanel();
+        },missing,false);
+        change.Name="ManageFramework";
+        if(!ready)change.Content=missing?T(action)+"  ·  "+FrameworkName:T(action)+"  01240";
+        change.IsEnabled=!busy;
+        change.ToolTip=Tip((ready?T("reRestore"):T("reNote"))+"\n"+path);
         change.Margin=new Thickness(0,0,0,10);p.Children.Add(change);
     }
     void TestFramework(){
