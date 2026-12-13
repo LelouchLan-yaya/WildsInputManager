@@ -50,6 +50,7 @@
 !/dev/fixtures/
 /dev/fixtures/*
 !/dev/fixtures/original.json
+!/dev/fixtures/legacy-preset.json
 !/dev/app.PlayerKey.PAD.txt
 !/dev/asc-original.json
 !/dev/WIM_Asc_PAD.json

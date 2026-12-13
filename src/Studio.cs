@@ -64,8 +64,8 @@ public sealed partial class Manager {
         if(rules.Count>1)return T("manageMaps")+"  ("+rules.Count+")";
         return rules[0].on?T("shortcut")+"   "+KeyText(InputText(rules[0])):T("mapOff");
     }
-    int[] Sources(string code,int scope){
-        return RealActions().Where(i=>Writable(i)&&Overlap(Effective(data,i,scope),code)).ToArray();
+    int[] Sources(string code,int scope,Layout plan=null){
+        return RealActions().Where(i=>Writable(i)&&Overlap(Effective(plan??data,i,scope),code)).ToArray();
     }
     string Impact(Route r,int scope){
         var names=r.input.SelectMany(k=>Sources(k,scope)).Where(i=>routeIds.Contains(i)||i==14||i==34)
@@ -73,22 +73,24 @@ public sealed partial class Manager {
         if(names.Length==0)return T(r.keep?"keepSource":"replaceSource");
         return T(r.keep?"keepSource":"replaceSource")+"   "+String.Join("  /  ",names);
     }
-    bool ReadyForRoute(string key,int w,bool output){
-        return Sources(key,w).Any(id=>routeIds.Contains(id)||!output&&(id==14||id==34&&
-            (!HasTouch(data.style)||Effective(data,34,w)!="BOTH")));
+    bool ReadyForRoute(string key,int w,bool output,Layout plan){
+        return Sources(key,w,plan).Any(id=>routeIds.Contains(id)||!output&&(id==14||id==34&&
+            (!HasTouch(plan.style)||Effective(plan,34,w)!="BOTH")));
     }
-    IEnumerable<string> Missing(Route r,int w){
-        return r.input.Where(k=>!ReadyForRoute(k,w,false)).Concat(r.output.Where(x=>x.StartsWith("@"))
-            .Select(x=>x.Substring(1)).Where(k=>!ReadyForRoute(k,w,true))).Distinct();
+    IEnumerable<string> Missing(Route r,int w,Layout plan=null){
+        plan=plan??data;
+        return r.input.Where(k=>!ReadyForRoute(k,w,false,plan)).Concat(r.output.Where(x=>x.StartsWith("@"))
+            .Select(x=>x.Substring(1)).Where(k=>!ReadyForRoute(k,w,true,plan))).Distinct();
     }
-    void RouteWarnings(List<string> notes){
-        if(data.routes==null)return;
-        var active=data.routes.Where(r=>r.on).ToList();
+    void RouteWarnings(List<string> notes,Layout plan=null){
+        plan=plan??data;
+        if(plan.routes==null)return;
+        var active=plan.routes.Where(r=>r.on).ToList();
         for(int i=0;i<active.Count;i++){
             var a=active[i];int w=RouteScope(a);
-            var unavailable=Missing(a,w).ToArray();
+            var unavailable=Missing(a,w,plan).ToArray();
             if(unavailable.Length>0)notes.Add(a.title+"  ·  "+T("mapFailed")+"  "+String.Join(" + ",unavailable.Select(KeyLabel)));
-            if(a.input.Any(k=>Effective(data,14,w)==k))notes.Add(InputText(a)+"  ·  "+T("wheelBlocked"));
+            if(a.input.Any(k=>Effective(plan,14,w)==k))notes.Add(InputText(a)+"  ·  "+T("wheelBlocked"));
             for(int j=i+1;j<active.Count;j++){
                 var b=active[j];
                 if(a.scope!="all"&&b.scope!="all"&&a.scope!=b.scope||a.phase!="both"&&b.phase!="both"&&a.phase!=b.phase)continue;
@@ -179,7 +181,7 @@ public sealed partial class Manager {
         }
         return new Viewbox{Child=c,Stretch=Stretch.Uniform,MaxHeight=hover==null?340:476,Margin=new Thickness(0,4,0,0)};
     }
-    void Studio(bool quick,string[] trigger=null,Route existing=null,bool listFirst=false){
+    void Studio(bool quick,string[] trigger=null,Route existing=null,bool listFirst=false,string initialKey=null){
         StopPad();
         bool fromEditor=quick||trigger!=null;
         var body=new DockPanel{Margin=new Thickness(30,20,30,24)};
@@ -208,7 +210,7 @@ public sealed partial class Manager {
         lower.Children.Add(hint);
         var heading=Caption(T("button"),"Gold",17);heading.TextAlignment=TextAlignment.Center;
         DockTop(left,heading);
-        string selected=useDiagram?KeysDown(focusMask).First():"N";
+        string selected=initialKey??(useDiagram?KeysDown(focusMask).First():"N");
         int live=-1;
         string[] marked=null;
         Action repaint=()=>{
@@ -261,10 +263,12 @@ public sealed partial class Manager {
                 choose.SelectionChanged+=(o,e)=>{
                     if(choose.SelectedIndex<0||!choose.IsDescendantOf(content))return;
                     var target=opts[choose.SelectedIndex];
-                    Assign(data,id,target,weapon);selected=target=="BOTH"?"CREATE":target;
-                    UpdateView("changed");showKeys();
+                    if(target==ViewBinding(id,Effective(data,id,weapon)))return;
+                    selected=target=="BOTH"?"CREATE":target;
+                    var offer=RebindOne(id,target,selected);showKeys();
+                    if(offer!=null)content.Children.Insert(0,offer);
                 };
-                var label=Caption(NameOf(id),"Rim");label.ToolTip=Tip(actionIds[id]);line.Children.Add(label);
+                line.Children.Add(ActionWithOriginal(id));
                 content.Children.Add(line);
             }
             if(data.routes!=null)foreach(var r in data.routes.Where(r=>r.input.Contains(selected)&&(r.scope=="all"||r.scope==ScopeKey(weapon)))){
@@ -406,14 +410,25 @@ public sealed partial class Manager {
         var f=Path.Combine(dir,"shortcuts.json");Save(f,data);
         var copy=Read(f);if(ActiveRoutes(copy)!=1)throw new Exception("shortcut save");
         copy.routes.Add(copy.routes[0]);if(ValidRoutes(copy.routes))throw new Exception("duplicate shortcut");
-        HidePanel();Diagnostics();RenderTest(dir,"diagnose");HidePanel();
+        HidePanel();Diagnostics();RenderTest(dir,"diagnose");
+        var trace=ControlsOf<CheckBox>(overlay).Single(c=>c.Name=="TrainingTrace");
+        bool initial=data.learnTurns;
+        trace.IsChecked=!initial;trace.RaiseEvent(new RoutedEventArgs(CheckBox.ClickEvent));
+        if(data.learnTurns==initial)throw new Exception("training switch");
+        trace.IsChecked=initial;trace.RaiseEvent(new RoutedEventArgs(CheckBox.ClickEvent));HidePanel();
         data.routes[0].input=new[]{"TOUCH"};
         if(!Adapt(data,2)||data.routes[0].on)throw new Exception("incompatible touch binding");
         data=NewButtons(2);UpdateView("tip",false);
         Studio(false);screen.UpdateLayout();
-        var rebind=ControlsOf<ComboBox>(overlay).Single(t=>t.Name=="Rebind9");
-        rebind.SelectedIndex=Array.IndexOf(VisibleChoices(9),"L2");
-        if(Effective(data,9)!="L2")throw new Exception("diagram rebind");
+        var rebind=ControlsOf<ComboBox>(overlay).Single(t=>t.Name=="Rebind1");
+        rebind.SelectedIndex=Array.IndexOf(VisibleChoices(1),"L2");
+        if(Effective(data,1)!="L2")throw new Exception("diagram rebind");
+        screen.UpdateLayout();
+        ControlsOf<Button>(overlay).Single(t=>t.Name=="ReviewPeers").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        screen.UpdateLayout();
+        ControlsOf<Button>(overlay).Single(t=>t.Name=="KeepOne").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        screen.UpdateLayout();
+        if(!ControlsOf<ComboBox>(overlay).Any(t=>t.Name=="Rebind1"))throw new Exception("studio return");
         HidePanel();
         data=Preset(null);data.style=4;data.enabled=true;UpdateView("tip",false);
         Studio(false,new[]{"L3"});screen.UpdateLayout();

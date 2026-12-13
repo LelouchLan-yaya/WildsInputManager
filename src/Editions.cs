@@ -41,7 +41,7 @@ public sealed partial class Manager {
     }
     static bool PathReserved(string path){
         return targets.Any(r=>new[]{ConfigPath(r),ConfigPath(r)+".bak",Path.ChangeExtension(ConfigPath(r),"status.json"),
-            Path.ChangeExtension(ConfigPath(r),"turns.status.json"),Path.ChangeExtension(ConfigPath(r),"moves.json")}.Any(x=>SamePath(x,path)));
+            Path.ChangeExtension(ConfigPath(r),"combo.json"),Path.ChangeExtension(ConfigPath(r),"dive.json"),Path.ChangeExtension(ConfigPath(r),"turns.status.json"),Path.ChangeExtension(ConfigPath(r),"moves.json")}.Any(x=>SamePath(x,path)));
     }
     void InitEditions(string test){
         sandbox=test!=null;
@@ -65,7 +65,7 @@ public sealed partial class Manager {
         selectedFile=null;
         try{
             bool exists=File.Exists(file);
-            data=exists?Read(file):Preset("CREATE");
+            data=exists?Read(file):NewButtons(0);
             if(!exists){data.edition=EditionName;if(edition==1&&installState=="missingGame")data.enabled=false;}
             if(!ConfigMatches(data))throw new IOException(T("otherEdition"));
         }catch(Exception){data=Preset(null);data.enabled=false;return "disabled";}
@@ -121,13 +121,16 @@ public sealed partial class Manager {
             foreach(var item in RealActions().Where(Writable))Assign(data,item,"L1",1);
             if(!ValidExtras(data)||data.weapons["wp03"].Count<70)throw new Exception("beta actions");
             data=Read(file);BuildList();
-            var cache=new Catalog{schema=1,edition="Wilds",weapons=new Dictionary<string,Record>{{"wp03",new Record{actors=new Dictionary<string,MoveInfo>{{"wp03.cTestMove",new MoveInfo{id=123,mode=2,cat=2,idx=0,deg=60}}}}}}};
+            var cache=new Catalog{schema=1,edition="Wilds",weapons=new Dictionary<string,Record>{{"wp03",new Record()}}};
             File.WriteAllText(path,json.Serialize(cache));
             if(MoveCatalog().weapons.Count!=0)throw new Exception("base data leaked into beta");
-            cache.edition="Ascendance";File.WriteAllText(path,json.Serialize(cache));
+            cache.edition="Ascendance";
+            var legacy=json.Serialize(new {schema=1,edition=cache.edition,weapons=new {wp03=new {actors=new Dictionary<string,MoveInfo>{{"wp03.cTestMove",new MoveInfo{id=123,mode=2,cat=2,idx=0,deg=60}}}}}});
+            File.WriteAllText(path,legacy);
+            if(MoveCatalog().weapons.Count!=1)throw new Exception("local cache lost");
             weapon=1;DirectionPage();screen.UpdateLayout();
             ControlsOf<System.Windows.Controls.Button>(overlay).Single(b=>b.Name=="AdvancedFilter").RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Button.ClickEvent));screen.UpdateLayout();
-            if(!CatalogSliders().Any(t=>t.Tag as string=="wp03.cTestMove"))throw new Exception("beta discovery");
+            if(CatalogTimings().Any(t=>t.Tag as string=="wp03.cTestMove"))throw new Exception("cache expanded the catalog");
             HidePanel();File.Delete(path);
             ChangeEdition(0);
         }finally{

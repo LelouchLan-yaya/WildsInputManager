@@ -45,13 +45,20 @@ public sealed partial class Manager {
     }
     static void ConvertButtons(Layout l){
         if(l.routes!=null)foreach(var r in l.routes.Where(UsesTouch))r.on=false;
+        // The wheel panel can assign SHARE and touchpad even on a stock base.
+        // Convert that pair together. Preserve the legacy shoulder preset.
+        bool oldExample=Effective(l,14)=="UP"&&Effective(l,40)=="CREATE"&&Effective(l,34)=="TOUCH";
+        bool sharedMap=Effective(l,14)=="CREATE"&&Effective(l,34)=="TOUCH";
+        if(oldExample||(sharedMap&&(!l.share||Effective(l,9)=="L1"&&Effective(l,1)=="N")))
+            if(!SharesWheelKey(l.wheelMode))l.wheelMode="tapWheel";
+        if(oldExample&&!l.share){Assign(l,14,"CREATE",-1);Assign(l,40,"UP",-1);}
         if(l.share){
-            // Represent the right face button using the same per-action
-            // overrides as the advanced editor. Leave the map on its native key.
             var plan=Preset(null);
             foreach(int id in RealActions().Where(Writable)){
                 string code=Effective(l,id);
-                if(id==14&&code=="CREATE")code="E";
+                if(oldExample&&id==14)code="CREATE";
+                if(oldExample&&id==40)code="UP";
+                if(id==14&&code=="CREATE"&&!SharesWheelKey(l.wheelMode))code="E"; // Legacy shoulder preset.
                 if(code=="TOUCH")code=native[id]=="BOTH"?"BOTH":"CREATE";
                 Assign(plan,id,code,-1);
             }
@@ -85,7 +92,7 @@ public sealed partial class Manager {
             var b=presets[i];var plan=templates[i];
             b.Content=SlotName(i);
             b.ToolTip=Tip(SlotName(i)+"\n"+T("combo")+"  "+KeyText(KeyLabel(Effective(plan,0))+" + "+KeyLabel(Effective(plan,1)))+
-                "\n"+T("wheel")+"  "+KeyLabel(Effective(plan,14))+"     "+T("map")+"  "+KeyLabel(Effective(plan,34)));
+                "\n"+T("wheel")+"  "+KeyLabel(Effective(plan,14))+" ("+WheelModeLabel(plan.wheelMode)+")     "+T("n21")+"  "+KeyLabel(Effective(plan,40))+"     "+T("map")+"  "+KeyLabel(Effective(plan,34)));
         }
     }
     void DeviceFirst(bool start){
@@ -100,15 +107,25 @@ public sealed partial class Manager {
                 var b=Effective(next,id);
                 return b=="CREATE"||b=="BOTH"?auxNames[s]:key.Contains(b)?labels[s][Array.IndexOf(key,b)]:b;
             };
-            string text=T("padConvert")+"\n\n"+T("wheel")+"   →   "+legend(14)+"\n"+T("map")+"   →   "+legend(34)+"\n"+T("toggle")+"   →   "+legend(10);
+            string text=T("padConvert")+"\n\n"+T("wheel")+"   →   "+legend(14)+"  ("+WheelModeLabel(next.wheelMode)+")"+"\n"+T("n21")+"   →   "+legend(40)+"\n"+T("n22")+"   →   "+legend(41)+"\n"+T("dash")+"   →   "+legend(9)+"\n"+T("strike")+"   →   "+legend(3)+"\n"+T("map")+"   →   "+legend(34)+"\n"+T("toggle")+"   →   "+legend(10);
             if(l.routes!=null)foreach(var r in l.routes.Where(r=>r.on&&UsesTouch(r)))text+="\n"+r.title+"   ·   "+T("disabledMap");
-            if(Effective(next,14)=="E")text+="\n\n"+T("wheelRisk");
+            if(WheelMayBlock(Effective(next,14)))text+="\n\n"+T("wheelRisk").Replace("{0}",legend(14));
             if(!sandbox&&MessageBox.Show(this,text,deviceNames[s],MessageBoxButton.OKCancel,MessageBoxImage.Question,MessageBoxResult.Cancel)!=MessageBoxResult.OK)return false;
             ConvertButtons(l);
         }
-        else if(!HasTouch(l.style)&&HasTouch(s)&&MatchButtons(l,NewButtons(l.style),-1)){
-            var original=Preset("CREATE");l.share=true;l.bindings=original.bindings;l.actions=null;
-            l.schema=l.weapons!=null&&l.weapons.Count>0?2:1;if(l.schema==2)l.actions=new Dictionary<string,string>();
+        else if(!HasTouch(l.style)&&HasTouch(s)){
+            // Recognize both generations without replacing a customized layout.
+            var legacy=Preset("CREATE");ConvertButtons(legacy);
+            var original=MatchButtons(l,NewButtons(l.style),-1)?NewButtons(s):
+                MatchButtons(l,legacy,-1)?Preset("CREATE"):null;
+            if(original!=null){
+                l.share=original.share;l.bindings=original.bindings;l.actions=original.actions;
+                l.schema=original.schema;l.wheelMode=original.wheelMode;
+                if(l.weapons==null)l.weapons=original.weapons;
+                if(l.weapons!=null&&l.weapons.Count>0&&l.actions==null){
+                    l.schema=2;l.actions=new Dictionary<string,string>();
+                }
+            }
         }
         l.style=s;return true;
     }

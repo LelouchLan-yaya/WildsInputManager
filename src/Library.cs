@@ -26,7 +26,9 @@ public sealed partial class Manager {
         StopPad();RestoreAssist();
         if(guideOpen)StopGuide();
         guideOpen=false;overlay.Children.Clear();overlay.Visibility=Visibility.Collapsed;shell.IsEnabled=true;light.Stop();
-        potion.Focus();ResumeHome();
+        potion.Focus();
+        var resume=returnToStudio;returnToStudio=null;
+        if(resume!=null)resume();else ResumeHome();
     }
     void PanelFor(StackPanel contents,bool guide,Button focus,bool centered=false){
         light.Stop();shell.IsEnabled=false;guideOpen=guide;
@@ -97,6 +99,7 @@ public sealed partial class Manager {
         if(dirty && !(confirm??AcceptLoad)())return;
         if(!Adapt(next,data.style))return;
         selectedFile=Path.GetFileName(path);
+        next.diveTrace=data.diveTrace;next.comboTrace=data.comboTrace;next.learnTurns=data.learnTurns;
         data=next;weapon=-1;HidePanel();UpdateView(()=>Path.GetFileName(path)+"   ·   "+T("changed"));
     }
     bool LibraryFile(string path){

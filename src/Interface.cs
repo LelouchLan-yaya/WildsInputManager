@@ -10,7 +10,8 @@ using System.IO;
 using System.Linq;
 
 public sealed partial class Manager{
-    readonly CheckBox chord=new CheckBox();
+    readonly CheckBox chord=new CheckBox(),comboTrace=new CheckBox();
+    readonly GameLabel comboTraceHint=Caption("","Rim",15),diveTraceHint=Caption("","Rim",15);
     readonly DockPanel chordLine=new DockPanel{Margin=new Thickness(12,0,2,0)};
     readonly Slider chordDelay=new Slider{Minimum=10,Maximum=100,SmallChange=5,LargeChange=10,TickFrequency=5,
         IsSnapToTickEnabled=true,Height=33,IsMoveToPointEnabled=true,FlowDirection=FlowDirection.LeftToRight};
@@ -22,10 +23,18 @@ public sealed partial class Manager{
         chordDelay.Template=(ControlTemplate)Resources["TurnSlider"];
         chordLine.Children.Add(chordDelay);
         translations.Add(()=>{
+            comboTrace.Content=T("comboTrace");
+            comboTraceHint.Text=ComboTraceHelp();
+            comboTrace.ToolTip=Tip(ComboTraceHelp());
             chord.Content=T("chord");
             chord.ToolTip=Tip(T("chordHelp"));chordLine.ToolTip=Tip(T("chordHelp"));
             System.Windows.Automation.AutomationProperties.SetName(chordDelay,T("chord")+" (ms)");
         });
+        comboTrace.Click+=(s,e)=>{
+            data.comboTrace=comboTrace.IsChecked==true;
+            UpdateView("changed");
+            if(data.comboTrace)comboTraceHint.BringIntoView();
+        };
         chord.Click+=(s,e)=>{
             data.comboBuffer=chord.IsChecked==true;
             UpdateView("changed");
@@ -39,17 +48,22 @@ public sealed partial class Manager{
             dirty=true;Title=WindowTitle();SetNote(()=>T("changed"));
         };
     }
+    string ComboTraceHelp(){return T("comboTraceHelp")+(edition==1?"\n"+T("guideTraceHelp"):"");}
     void SyncChord(){
+        comboTraceHint.Text=ComboTraceHelp();comboTrace.ToolTip=Tip(comboTraceHint.Text);
         SyncDive();
+        comboTrace.IsEnabled=data.enabled;comboTrace.IsChecked=data.comboTrace;
+        comboTrace.Opacity=data.enabled?1:.52;
+        comboTraceHint.Visibility=data.enabled&&data.comboTrace?Visibility.Visible:Visibility.Collapsed;
         chord.IsEnabled=data.enabled;
         chord.IsChecked=data.comboBuffer;
         chord.Opacity=data.enabled?1:.52;
         chordLine.Visibility=data.enabled&&data.comboBuffer?Visibility.Visible:Visibility.Collapsed;
         chordDelay.Value=data.comboMs;chordValue.Text="+"+data.comboMs+" ms";
     }
-    readonly CheckBox dive=new CheckBox();
+    readonly CheckBox dive=new CheckBox(),diveTrace=new CheckBox();
     readonly DockPanel diveLine=new DockPanel{Margin=new Thickness(12,0,2,0)};
-    readonly Slider diveDelay=new Slider{Minimum=30,Maximum=250,SmallChange=10,LargeChange=30,TickFrequency=10,
+    readonly Slider diveDelay=new Slider{Minimum=30,Maximum=Layout.MaxDiveMs,SmallChange=10,LargeChange=30,TickFrequency=10,
         IsSnapToTickEnabled=true,Height=33,IsMoveToPointEnabled=true,FlowDirection=FlowDirection.LeftToRight};
     readonly GameLabel diveValue=Tone("",17,"Glow");
     void BuildDive(){
@@ -59,10 +73,16 @@ public sealed partial class Manager{
         diveDelay.Template=(ControlTemplate)Resources["TurnSlider"];
         diveLine.Children.Add(diveDelay);
         translations.Add(()=>{
+            diveTrace.Content=T("diveTrace");diveTraceHint.Text=T("traceHelp");
+            diveTrace.ToolTip=Tip(T("traceHelp"));
             dive.Content=T("dive");
             dive.ToolTip=Tip(T("diveHelp"));diveLine.ToolTip=Tip(T("diveHelp"));
             System.Windows.Automation.AutomationProperties.SetName(diveDelay,T("dive")+" (ms)");
         });
+        diveTrace.Click+=(s,e)=>{
+            data.diveTrace=diveTrace.IsChecked==true;
+            UpdateView("changed");
+        };
         dive.Click+=(s,e)=>{
             data.diveGrace=dive.IsChecked==true;
             UpdateView("changed");
@@ -77,11 +97,103 @@ public sealed partial class Manager{
         };
     }
     void SyncDive(){
+        diveTraceHint.Visibility=data.enabled&&data.diveTrace?Visibility.Visible:Visibility.Collapsed;
+        diveTrace.IsEnabled=data.enabled;
+        diveTrace.IsChecked=data.diveTrace;
+        diveTrace.Opacity=data.enabled?1:.52;
         dive.IsEnabled=data.enabled;
         dive.IsChecked=data.diveGrace;
         dive.Opacity=data.enabled?1:.52;
         diveLine.Visibility=data.enabled&&data.diveGrace?Visibility.Visible:Visibility.Collapsed;
         diveDelay.Value=data.diveMs;diveValue.Text=data.diveMs+" ms";
+    }
+    Button wheelSettings;
+    static readonly string[] WheelModes={"hold","toggle","split","tapWheel"};
+    static bool SharesWheelKey(string mode){return mode=="split"||mode=="tapWheel";}
+    static int WheelThreshold(Layout layout){return layout.wheelMode=="tapWheel"?layout.mapHoldMs:layout.wheelMs;}
+    static string WheelModeLabel(string mode){return T("wheel_"+mode);}
+    string WheelHelp(string mode,string keyCode){
+        return T("wheelHelp_"+mode).Replace("{0}",KeyLabel(keyCode));
+    }
+    void OpenWheel(){
+        var p=PanelBase("wheelSettings");
+        var current=Effective(data,14,weapon);
+        var keys=VisibleChoices(14).Where(x=>routeKeys.Contains(x)||x==current).ToArray();
+        var mode=Selection(WheelModes.Select(WheelModeLabel).ToArray(),Array.IndexOf(WheelModes,data.wheelMode));
+        var trigger=Selection(keys.Select(KeyLabel).ToArray(),Array.IndexOf(keys,current));
+        mode.Name="WheelMode";trigger.Name="WheelKey";
+        p.Children.Add(Caption(deviceNames[data.style]+"   ·   "+T("trigger")+"   ·   "+ScopeName(weapon),"Gold"));
+        p.Children.Add(trigger);
+        p.Children.Add(Caption(T("wheelScope"),"Gold"));
+        p.Children.Add(mode);
+        var timing=new StackPanel();
+        var label=Caption("","Glow");
+        var slider=new Slider{Name="WheelDelay",Minimum=100,Maximum=500,SmallChange=10,LargeChange=50,
+            TickFrequency=10,IsSnapToTickEnabled=true,IsMoveToPointEnabled=true,Value=data.wheelMs,Height=36,
+            Template=(ControlTemplate)Resources["TurnSlider"],FlowDirection=FlowDirection.LeftToRight};
+        var mapDelay=new Slider{Name="MapDelay",Minimum=500,Maximum=1500,SmallChange=50,LargeChange=100,
+            TickFrequency=50,IsSnapToTickEnabled=true,IsMoveToPointEnabled=true,Value=data.mapHoldMs,Height=36,
+            Template=(ControlTemplate)Resources["TurnSlider"],FlowDirection=FlowDirection.LeftToRight};
+        timing.Children.Add(label);timing.Children.Add(slider);timing.Children.Add(mapDelay);p.Children.Add(timing);
+        var help=Caption("","Rim");p.Children.Add(help);
+        p.Children.Add(Filigree());
+        var map=Effective(data,34,weapon);
+        var call=Effective(data,40,weapon);
+        var preview=Caption("","Glow");p.Children.Add(preview);
+        var warning=Text("",16,"#FFB979");p.Children.Add(warning);
+        var plan=NewButtons(data.style);
+        string planKey=Effective(plan,14),planMap=Effective(plan,34),planCall=Effective(plan,40);
+        var suggestion=new DockPanel{Name="WheelSuggestion",Margin=new Thickness(0,7,0,0)};
+        var changes=Caption("","Gold");changes.Name="WheelChanges";
+        var recommend=SmallButton("wheelRecommend",()=>{
+            map=planMap;call=planCall;
+            trigger.SelectedIndex=Array.IndexOf(keys,planKey);
+            mode.SelectedIndex=Array.IndexOf(WheelModes,plan.wheelMode);
+        });
+        recommend.Name="WheelRecommend";recommend.MaxWidth=200;
+        recommend.VerticalAlignment=VerticalAlignment.Center;
+        Right(suggestion,recommend);suggestion.Children.Add(changes);p.Children.Add(suggestion);
+        var bar=new System.Windows.Controls.Primitives.UniformGrid{Columns=2,Margin=new Thickness(0,10,0,0)};
+        var ok=SmallButton("applyMap",()=>{
+            data.wheelMode=WheelModes[mode.SelectedIndex];data.wheelMs=(int)slider.Value;data.mapHoldMs=(int)mapDelay.Value;
+            Assign(data,14,keys[trigger.SelectedIndex],weapon);
+            if(map!=Effective(data,34,weapon))Assign(data,34,map,weapon);
+            if(call!=Effective(data,40,weapon))Assign(data,40,call,weapon);
+            HidePanel();UpdateView("changed");
+        },true);
+        ok.Name="WheelApply";
+        var cancel=SmallButton("cancel",HidePanel);
+        bar.Children.Add(ok);bar.Children.Add(cancel);p.Children.Add(bar);
+        Action refresh=()=>{
+            var code=keys[trigger.SelectedIndex];
+            var kind=WheelModes[mode.SelectedIndex];
+            bool timed=SharesWheelKey(kind),longMap=kind=="tapWheel";
+            timing.Visibility=timed?Visibility.Visible:Visibility.Collapsed;
+            slider.Visibility=longMap?Visibility.Collapsed:Visibility.Visible;
+            mapDelay.Visibility=longMap?Visibility.Visible:Visibility.Collapsed;
+            label.Text=T("hold")+"   "+(int)(longMap?mapDelay.Value:slider.Value)+" ms   ·   "+T(longMap?"map":"wheel");
+            help.Text=WheelHelp(kind,code);
+            preview.Text=(timed&&Overlap(code,map)?"":T("map")+"   "+KeyLabel(map)+"        ")+T("wheelCall")+"   "+KeyLabel(call);
+            var diff=new System.Collections.Generic.List<string>();
+            Action<string,string,string> change=(title,from,to)=>{
+                if(from!=to)diff.Add(T(title)+"    "+KeyLabel(from)+" → "+KeyLabel(to));
+            };
+            change("wheel",code,planKey);change("map",map,planMap);change("wheelCall",call,planCall);
+            // Keep timing and intentional mode changes. Only suggest a new layout
+            // for different buttons or a map collision that needs tap / hold.
+            bool offer=diff.Count>0||(Overlap(code,map)&&!timed);
+            if(offer&&kind!=plan.wheelMode)diff.Add(WheelModeLabel(kind)+" → "+WheelModeLabel(plan.wheelMode));
+            changes.Text=String.Join("\n",diff);
+            suggestion.Visibility=offer?Visibility.Visible:Visibility.Collapsed;
+            ok.IsEnabled=timed||!Overlap(code,map);
+            warning.Text=!ok.IsEnabled?T("map")+" + "+T("wheel")+"   →   "+WheelModeLabel("tapWheel"):
+                WheelMayBlock(code)?WheelWarning(code):"";
+            warning.Visibility=warning.Text==""?Visibility.Collapsed:Visibility.Visible;
+        };
+        recommend.Click+=(s,e)=>{refresh();ok.Focus();};
+        trigger.SelectionChanged+=(s,e)=>refresh();mode.SelectionChanged+=(s,e)=>refresh();
+        slider.ValueChanged+=(s,e)=>refresh();mapDelay.ValueChanged+=(s,e)=>refresh();
+        refresh();PanelFor(p,false,cancel,true);
     }
     readonly Button[] presets=new Button[2];
     Button apply,potion;
@@ -189,12 +301,27 @@ public sealed partial class Manager{
         assistance.MinHeight=41;assistance.Margin=new Thickness(4,1,4,7);
         assistance.SetResourceReference(Button.ForegroundProperty,"Title");
         assistHost=side;
+        wheelSettings=Btn("wheelSettings",OpenWheel);
+        wheelSettings.Margin=new Thickness(4,2,4,4);wheelSettings.MinHeight=38;
+        wheelSettings.Padding=new Thickness(6,3,6,3);
+        wheelSettings.SetResourceReference(Button.ForegroundProperty,"Title");
+        assistContent.Children.Add(wheelSettings);
         foreach(var cb in new[]{enable,chord,dive,motion}){
             cb.Margin=new Thickness(7,5,0,1);cb.FontSize=17;
             if(cb==enable){side.Children.Add(assistance);side.Children.Add(cb);side.Children.Add(assistContent);}
             else if(cb==motion)side.Children.Add(cb);
-            else {assistContent.Children.Add(cb);assistContent.Children.Add(cb==chord?chordLine:diveLine);}
+            else {
+                assistContent.Children.Add(cb);assistContent.Children.Add(cb==chord?chordLine:diveLine);
+                if(cb==chord){
+                    comboTrace.Margin=new Thickness(7,5,0,1);comboTrace.FontSize=16;
+                    comboTraceHint.Margin=new Thickness(12,4,4,6);
+                    assistContent.Children.Add(comboTrace);assistContent.Children.Add(comboTraceHint);
+                }
+            }
         }
+        diveTrace.Margin=new Thickness(7,5,0,1);diveTrace.FontSize=16;
+        assistContent.Children.Add(diveTrace);
+        diveTraceHint.Margin=new Thickness(12,4,4,6);assistContent.Children.Add(diveTraceHint);
         translations.Add(()=>{enable.Content=T("enable");motion.Content=T("motion");});
         translations.Add(()=>selectWeapon.ToolTip=Tip(T("hint")));
         Resources["Alert"]=ColorOf("#FFB06F");
@@ -227,10 +354,10 @@ public sealed partial class Manager{
         setupAction=SmallButton("gameManage",GamePanel,true);
         setupAction.Name="SetupAction";setupAction.MaxWidth=170;
         setupAction.VerticalAlignment=VerticalAlignment.Center;
-        Right(status,setupAction);
+        Right(normalStatus,setupAction);
         message.MaxLines=3;
         message.Foreground=Brushes.White;message.FontSize=16;message.Margin=new Thickness(3,1,0,1);
-        status.Children.Add(message);info.Children.Add(status);
+        normalStatus.Children.Add(message);status.Children.Add(normalStatus);status.Children.Add(peerOffer);info.Children.Add(status);
         table.Children.Add(rowHost);MakeHome(surface);
         enable.Click+=(o,e)=>{data.enabled=enable.IsChecked==true;UpdateView("changed");};
         PreviewKeyDown+=(o,e)=>{

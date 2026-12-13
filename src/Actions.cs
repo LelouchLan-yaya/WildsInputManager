@@ -79,7 +79,7 @@ public sealed partial class Manager {
     static string NameOf(int i){return i>=77?T("asc"+(i-77)):BaseNames()[i];}
     static string[] BaseNames(){
         string[] a={T("attack")+" 1",T("attack")+" 2",T("guard"),T("strike"),T("draw"),T("n1"),T("sheathe"),
-          T("evade"),T("crouch"),T("dash"),T("toggle"),T("camera"),T("target"),T("n2"),T("wheel")+"  ("+T("hold")+")",
+          T("evade"),T("crouch"),T("dash"),T("toggle"),T("camera"),T("target"),T("n2"),T("wheel"),
           T("n3"),T("n4"),T("n5"),Pair("focus","aim"),T("n6"),T("n7"),T("n8")+" 1",T("n8")+" 2",
           T("grouped")+" · "+T("n9"),T("grouped")+" · "+T("n10"),T("n11"),T("n12"),T("n13"),T("combat")+" · "+T("n11"),
           T("combat")+" · "+T("n14"),"PC · "+T("readonly"),T("item"),T("cancelAction"),T("n15"),T("map"),
@@ -101,7 +101,7 @@ public sealed partial class Manager {
         public ScrollViewer viewport;
         public readonly Dictionary<int,ComboBox> entries=new Dictionary<int,ComboBox>();
         public readonly Dictionary<int,GameLabel> dots=new Dictionary<int,GameLabel>();
-        public Button shortcut;
+        public Button shortcut,alignBoost;
         public long revision=-1;
     }
     readonly Dictionary<string,BindingPage> pages=new Dictionary<string,BindingPage>();
@@ -113,7 +113,8 @@ public sealed partial class Manager {
     Dictionary<int,GameLabel> dots;
     Button shortcut;
     Button selectWeapon,conflict;
-    readonly List<string> problems=new List<string>(),conditional=new List<string>();
+    readonly List<string> problems=new List<string>();
+    readonly List<int[]> conditional=new List<int[]>();
     readonly Dictionary<int,List<string>> sharedNotes=new Dictionary<int,List<string>>();
     readonly Dictionary<int,List<string>> issues=new Dictionary<int,List<string>>();
     // Contexts of simultaneous input. Native aliases remain valid. Cross-context
@@ -150,8 +151,13 @@ public sealed partial class Manager {
         Func<int,string> line=i=>names[i]+"  ·  "+KeyLabel(native[i])+(native[i]==current[i]?"":" → "+KeyLabel(current[i]));
         return line(a)+"\n"+line(b);
     }
-    void DetectProblems(int scope,List<string> output,bool mark){
-        var current=Enumerable.Range(0,RowCount).Select(i=>i==76?"NONE":Effective(data,i,scope)).ToArray();
+    static bool WheelMayBlock(string key){
+        return new[]{"N","S","W","E","UP","DOWN","LEFT","RIGHT"}.Contains(key);
+    }
+    string WheelWarning(string key){return T("wheelRisk").Replace("{0}",KeyLabel(key));}
+    void DetectProblems(int scope,List<string> output,bool mark,Layout draft=null){
+        var plan=draft??data;
+        var current=Enumerable.Range(0,RowCount).Select(i=>i==76?"NONE":Effective(plan,i,scope)).ToArray();
         if(mark){conditional.Clear();sharedNotes.Clear();}
         Action<Dictionary<int,List<string>>,int,string> flag=(map,i,n)=>{
             if(!mark)return;
@@ -160,22 +166,29 @@ public sealed partial class Manager {
         };
         var ids=RealActions().Where(Writable).ToArray();
         foreach(int a in ids)foreach(int b in ids){
-            if(a>=b)continue;
+            if(a>=b||(a==14&&b==34&&SharesWheelKey(plan.wheelMode)))continue;
             var kind=CompareUsage(a,b,current[a],current[b]);
             if(kind==Usage.None)continue;
+            // The same follow-up key cannot distinguish Morph Slash and
+            // Activate Boost on the Charge Blade guard guide. Keep other
+            // Boost states advisory. Respect a weapon-specific correction.
+            bool guard=edition==1&&a==0&&b==82&&(scope==9||scope<0&&
+                Effective(plan,a,9)==current[a]&&Effective(plan,b,9)==current[b]);
+            if(guard)kind=Usage.Conflict;
             if(kind==Usage.Conflict){
                 string detail=BindingDetail(a,b,current);
+                if(guard)detail=ScopeName(9)+"   ·   "+KeyLabel(Effective(plan,2,9))+" + "+KeyLabel(current[0])+"\n"+detail;
                 output.Add(detail);flag(issues,a,detail);flag(issues,b,detail);
             }else if(mark){
                 string note=T(kind==Usage.Native?"nativePair":kind==Usage.Conditional?"sameButton":"shareKey");
                 flag(sharedNotes,a,note+"  ·  "+names[b]);
                 flag(sharedNotes,b,note+"  ·  "+names[a]);
-                if(kind==Usage.Conditional)conditional.Add(BindingDetail(a,b,current));
+                if(kind==Usage.Conditional)conditional.Add(new[]{a,b});
             }
         }
-        if(new[]{"N","S","W","E","UP","DOWN","LEFT","RIGHT"}.Contains(current[14])){
+        if(WheelMayBlock(current[14])){
             string note=KeyLabel(current[14])+"   "+T("wheel")+"  /  "+T("native");
-            if(current[14]=="E")note+="\n"+T("wheelRisk");
+            note+="\n"+WheelWarning(current[14]);
             output.Add(note);flag(issues,14,note);
         }
     }
@@ -190,11 +203,32 @@ public sealed partial class Manager {
         RouteWarnings(all);
         return all.Count==0||ConflictWindow(all,true);
     }
+    FrameworkElement SharedBindings(){
+        var panel=new StackPanel{Margin=new Thickness(0,8,12,3)};
+        var help=new TextBlock{Text=T("conditionalHint"),FontSize=17,TextWrapping=TextWrapping.Wrap,Margin=new Thickness(4,0,4,12)};
+        help.SetResourceReference(TextBlock.ForegroundProperty,"Title");panel.Children.Add(help);
+        Action<string,string,string,bool> line=(name,old,now,title)=>{
+            var bar=new DockPanel{Margin=new Thickness(6,4,6,4)};
+            foreach(string val in new[]{now,old}){
+                var cap=Tone(val,title?16:19,title?"Title":bar.Children.Count==0?"Glow":"Rim");
+                cap.Width=119;cap.TextAlignment=TextAlignment.Center;
+                if(!title)cap.FlowDirection=FlowDirection.LeftToRight;
+                Right(bar,cap);
+            }
+            bar.Children.Add(Tone(name,title?16:18,title?"Title":"Rim"));panel.Children.Add(bar);
+        };
+        line(T("action"),T("original"),T("button"),true);
+        foreach(int[] pair in conditional){
+            var sep=new Border{Height=1,Margin=new Thickness(0,4,0,4)};sep.SetResourceReference(Border.BackgroundProperty,"Line");panel.Children.Add(sep);
+            foreach(int id in pair)line(names[id],KeyLabel(native[id]),KeyLabel(Effective(data,id,weapon)),false);
+        }
+        return panel;
+    }
     bool ConflictWindow(IEnumerable<string> list,bool saving,bool reportOnly=false){
         string heading=T(!saving&&!reportOnly&&problems.Count==0?"sameButton":"detected");
         var dialog=new Window{Owner=this,Title=heading,WindowStartupLocation=WindowStartupLocation.CenterOwner,Width=585,
             MaxHeight=Math.Min(560,SystemParameters.WorkArea.Height),SizeToContent=SizeToContent.Height,ResizeMode=ResizeMode.NoResize,
-            ShowInTaskbar=false,Language=Language,FontFamily=FontFamily,FlowDirection=FlowDirection,Background=(Brush)Resources["Solid"],Resources=Resources};
+            UseLayoutRounding=true,SnapsToDevicePixels=true,ShowInTaskbar=false,Language=Language,FontFamily=FontFamily,FlowDirection=FlowDirection,Background=(Brush)Resources["Solid"],Resources=Resources};
         var p=new DockPanel{Margin=new Thickness(24)};
         DockTop(p,Text(heading,22,!saving&&!reportOnly&&problems.Count==0?"#A8D6F6":"#FFDA86"));DockTop(p,Filigree());
         var buttons=Line();buttons.Margin=new Thickness(0,16,0,0);
@@ -204,10 +238,7 @@ public sealed partial class Manager {
         foreach(string s in list){var text=Text(s,17,"#FFFCF3");text.Margin=new Thickness(0,6,12,3);lines.Children.Add(text);}
         if(!saving&&!reportOnly&&conditional.Count>0){
             if(problems.Count>0)lines.Children.Add(Tone(T("sameButton"),19,"Title"));
-            lines.Children.Add(Tone(T("conditionalHint"),16,"Title"));
-            foreach(var detail in conditional){
-                var info=Text(detail,17,"#FFFCF3");info.Margin=new Thickness(0,9,12,3);lines.Children.Add(info);
-            }
+            lines.Children.Add(SharedBindings());
         }
         p.Children.Add(ScrollingList(lines));dialog.Content=Frame(p,true);return dialog.ShowDialog()==true;
     }
@@ -227,7 +258,10 @@ public sealed partial class Manager {
                 if(page=="all")GroupBand(group);
                 foreach(int id in SectionIds(group)){
                     if(group=="combat"&&id==4)GroupBand("sheathGroup");
+                    if(id==80){MakeBoostChord();continue;}
+                    if(id==81)continue;
                     MakeAction(id,group);
+                    if(id==82&&page=="boost")AddBoostAlignment(target);
                 }
             }
             target.shortcut=shortcut;
@@ -270,11 +304,45 @@ public sealed partial class Manager {
             if(locked||box.SelectedIndex<0||(!entries.ContainsKey(i)||entries[i]!=box))return;
             string choice=options[box.SelectedIndex];
             if(choice==Effective(data,i,weapon))return;
-            Assign(data,i,choice,weapon);
-            UpdateView(()=>names[i]+"  →  "+KeyText(KeyLabel(choice)));
+            RebindOne(i,choice);
         };
         Shine(box);return box;
     }
+    string BoostChord(){
+        return KeyText(KeyLabel(Effective(data,80,weapon))+" + "+KeyLabel(Effective(data,81,weapon)));
+    }
+    bool OfferBoostAlignment(){
+        if(edition!=1||Effective(data,82,weapon)!="R1"||Effective(data,0,weapon)!="R1")return false;
+        string suggested=Effective(data,3,weapon);
+        return suggested!="R1"&&suggested==Effective(data,9,weapon)&&VisibleChoices(82).Contains(suggested);
+    }
+    void AddBoostAlignment(BindingPage target){
+        var button=SmallButton("asc5",()=>{
+            if(visiblePage==target&&OfferBoostAlignment())RebindOne(82,Effective(data,3,weapon));
+        },true);
+        button.Name="AlignBoost";target.alignBoost=button;
+        rows.Add(new Border{Tag="alignBoost",Child=button,Margin=new Thickness(28,1,8,4)});
+    }
+    void MakeBoostChord(){
+        // One native chord, two independently editable physical components.
+        var line=new DockPanel{Margin=new Thickness(9,0,7,0)};
+        var row=new Border{Child=line,BorderThickness=new Thickness(0,0,0,1),MinHeight=39,Tag=80};
+        row.SetResourceReference(Border.BorderBrushProperty,"Line");rows.Add(row);
+        var right=Line();right.Width=186;right.FlowDirection=FlowDirection.LeftToRight;
+        var first=Picker(80);var second=Picker(81);first.Width=second.Width=82;
+        var plus=Tone("+",17,"Title");plus.TextAlignment=TextAlignment.Center;plus.Width=22;
+        right.Children.Add(first);right.Children.Add(plus);right.Children.Add(second);Right(line,right);
+        var orig=Text(KeyLabel(native[80])+" + "+KeyLabel(native[81]),16,"#FFFFFF",true);
+        orig.TextAlignment=TextAlignment.Center;orig.FlowDirection=FlowDirection.LeftToRight;
+        orig.FontFamily=LegendFace();orig.FitWidth=true;orig.TextWrapping=TextWrapping.NoWrap;
+        var center=new Grid{Width=130};center.Children.Add(new KeyCap(orig,119));Right(line,center);
+        var dot=Text("◇",16,"#DBBF78",true);dot.Width=25;dots[80]=dots[81]=dot;line.Children.Add(dot);
+        var title=Text(T("boostOn")+"  ·  "+T("pressBoth"),17,"#FFFFFF");
+        title.Margin=new Thickness(0,3,3,3);line.Children.Add(title);
+        row.MouseEnter+=(s,e)=>row.Background=Grad(blue?"#703D739D":"#6E90872B","#171F2312",0);
+        row.MouseLeave+=(s,e)=>PaintRow(row,80);
+    }
+    bool ActionIssue(int id){return issues.ContainsKey(id)||id==80&&issues.ContainsKey(81);}
     void MakeAction(int i,string group){
         var line=new DockPanel{Margin=new Thickness(9,0,7,0)};
         var row=new Border{Child=line,BorderThickness=new Thickness(0,0,0,1),MinHeight=39,Tag=i};
@@ -314,9 +382,9 @@ public sealed partial class Manager {
         row.MouseEnter+=(s,e)=>row.Background=Grad(blue?"#703D739D":"#6E90872B","#171F2312",0);
         row.MouseLeave+=(s,e)=>PaintRow(row,i);
     }
-    bool Changed(int i){return i==76?QuickRoute()!=null:Effective(data,i,weapon)!=native[i];}
+    bool Changed(int i){return i==76?QuickRoute()!=null:Effective(data,i,weapon)!=native[i]||i==80&&Effective(data,81,weapon)!=native[81];}
     void PaintRow(Border row,int i){
-        if(issues.ContainsKey(i))row.Background=Grad("#634E210B","#31602A11",0);
+        if(ActionIssue(i))row.Background=Grad("#634E210B","#31602A11",0);
         else if(Changed(i))row.SetResourceReference(Border.BackgroundProperty,"Row");
         else row.Background=ColorOf("#350A0B0D");
     }
@@ -337,9 +405,14 @@ public sealed partial class Manager {
             selectWeapon.Content=ScopeName(weapon);
             selectWeapon.Tag=weapon<0?null:WeaponImage(weapon);
             foreach(Border row in rows){
+                if(row.Child==visiblePage.alignBoost&&visiblePage.alignBoost!=null){
+                    row.Visibility=OfferBoostAlignment()?Visibility.Visible:Visibility.Collapsed;
+                    if(row.Visibility==Visibility.Visible)visiblePage.alignBoost.Content=T("moveTo").Replace("{0}",names[82]).Replace("{1}",KeyLabel(Effective(data,3,weapon)));
+                    continue;
+                }
                 if(!(row.Tag is int))continue;
                 int id=(int)row.Tag;
-                bool bad=issues.ContainsKey(id);
+                bool bad=ActionIssue(id);
                 var dot=dots[id];
                 string mark=bad?"!":Changed(id)?"◆":"◇";
                 if(dot.Text!=mark){
@@ -349,6 +422,12 @@ public sealed partial class Manager {
                 }
                 if(id==76){shortcut.Content=ShortcutCaption();ActionTip(shortcut,ComboHelp());continue;}
                 if(entries.ContainsKey(id))SetPicker(entries[id],id);
+                if(id==80){
+                    SetPicker(entries[81],81);
+                    var notes=new[]{80,81}.Where(issues.ContainsKey).SelectMany(n=>issues[n]).Distinct();
+                    ActionTip(row,T("boostOn")+"   "+BoostChord()+"\n"+actionIds[80]+" + "+actionIds[81]+(bad?"\n"+String.Join("\n",notes):""));
+                    continue;
+                }
                 string details=actionIds[id];
                 if(sharedNotes.ContainsKey(id))details=String.Join("\n",sharedNotes[id])+"\n"+details;
                 if(bad)details=T("detected")+"\n"+String.Join("\n",issues[id])+"\n"+details;

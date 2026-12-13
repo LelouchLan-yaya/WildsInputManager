@@ -5,7 +5,7 @@ sys.path.insert(0,str(root/'lib'))
 from lupa.lua54 import LuaRuntime
 base=root.parent/'dist'/'reframework'
 program=(base/'autorun/WildsInputManager.lua').read_text(encoding='utf-8-sig')
-cfg=json.loads((base/'data/WildsInputManager.json').read_text(encoding='utf-8-sig'))
+cfg=json.loads((root/'fixtures/legacy-preset.json').read_text(encoding='utf-8-sig'))
 obs=json.loads((root/'fixtures'/'original.json').read_text(encoding='utf-8-sig'))
 enums={int(x.split('=')[1]):x.split()[0] for x in (root/'app.PlayerKey.PAD.txt').read_text(encoding='utf-8-sig').splitlines() if '=' in x}
 def table(group):
@@ -139,7 +139,7 @@ print('36 layouts and settings refresh passed in simulated REFramework. Duplicat
 # Schema 2: test every exposed action as a single override. Compare all 412 UI
 # rows and re-enter the common layout after a temporary invalid weapon sample.
 import copy
-basecfg=json.loads((base/'data/WildsInputManager.json').read_text(encoding='utf-8-sig'))
+basecfg=json.loads((root/'fixtures/legacy-preset.json').read_text(encoding='utf-8-sig'))
 basecfg.update(schema=2,actions={},weapons={})
 def start(c):
     g.equipped=None
@@ -258,8 +258,14 @@ def buffer_cases(layout):
     end
     local count=0
     sdk.hook=function(method,before,after)
-     count=count+1;assert(method=="mergeAndUpdateInput" and count==1)
-     preChord=before;postChord=after
+     count=count+1
+     if method=="updateCommand" then
+         assert(count==2)
+         preCommand=before;postCommand=after
+     else
+         assert(method=="mergeAndUpdateInput" and count==1)
+         preChord=before;postChord=after
+     end
     end
     sdk.to_managed_object=function(x)return x end
     local pm=sdk.get_managed_singleton("app.PlayerManager")
@@ -360,6 +366,11 @@ def buffer_cases(layout):
     for ms in (10,65,85,100):
         update(comboBuffer=True,comboMs=ms)
         g.edge(1,'T.','..');g.edge(ms-2,'H.','..');g.edge(3,'H.','T.')
+    for ms in (10,40,85,100):
+        update(comboBuffer=True,comboMs=ms)
+        for _ in range(3):
+            g.edge(1,"T.","..");g.edge(ms-0.1,"H.","..")
+            g.edge(0.1,"H.","T.");g.edge(8,"R.","R.")
     for ms in (5,41,105,'50'):
         assert update(comboBuffer=True,comboMs=ms)==g.report.rejectedRevision
         g.edge(1,'.T','..');g.edge(90,'TH','TT')
@@ -396,20 +407,43 @@ def buffer_cases(layout):
         local got=diveFlags(v._Keys[9])
         assert(got==want,run..evade.." got "..got.." wanted "..want.." dt "..dt.." "..tostring(report.bufferError))
         if want=="H" then assert(v._Keys[9]._AnalogValue==.89 and v._Keys[9]._RawOn) end
-        assert(diveFlags(v._Keys[7])==evade and diveFlags(raw._Keys[9])==run)
+        assert(diveFlags(v._Keys[7])==evade)
+        local r=diveFlags(raw._Keys[9])
+        local merged=c:call("get_MergedVirtualInput")._Keys
+        merged[9]=mk(c.loseHold and "." or got)
+        merged[7]=mk(evade)
+        local prior=diveFlags(merged[9])
         postChord(1)
         assert(diveFlags(v._Keys[9])==run and v._Keys[9]._RawOn==v._Keys[9]._On)
+        if preCommand then
+            if c.commandFail then merged[9].fail=true end
+            preCommand({[2]=c})
+            if want=="H" and r~="H" and not c.commandFail then
+                assert(diveFlags(merged[9])=="H" and diveFlags(v._Keys[9])=="H","sprint lost at command")
+            end
+            assert(diveFlags(merged[7])==evade and diveFlags(raw._Keys[9])==r)
+            assert(postCommand(17)==17)
+            assert(diveFlags(merged[9])==prior and diveFlags(v._Keys[9])==run)
+        end
+        c.loseHold,c.commandFail=nil,nil
         h.sheathed=false;h.ride=false;m.style=2;v._SealAll=false;v._Keys[14]._On=false
         v._Keys[0]._OnTrigger=false
     end
     slide(5,"R","T","R")
     slide(10,"T",".","T");slide(10,"H",".","H");slide(10,"R",".","H")
-    slide(85,".","T","H");slide(10,".","H","R");slide(5,".",".",".")
-    slide(10,"H",".","H");slide(10,"R","T","H");slide(10,".",".","R")
+    slide(85,".","T","H");slide(10,".","H","H");slide(25,".",".","R");slide(5,".",".",".")
+    slide(10,"H",".","H");slide(10,"R","T","H");slide(10,".",".","H");slide(110,".",".","R")
+    -- Asynchronous releases and a command-stage merge that lost its hold.
+    slide(5,"H",".","H");slide(5,"R",".","H",function(c,h,m,v,raw)raw._Keys[9]=mk(".") end)
+    slide(20,".","T","H",function(c)c.loseHold=true end);slide(100,".",".","R")
+    assert(report.dive.repaired==1 and report.dive.commandEvades>=3 and report.dive.lastEvadeMs==20)
+    slide(5,"H",".","H");slide(5,".",".","H",function(c,h,m,v,raw)raw._Keys[9]=mk("R") end)
+    slide(5,".","T","H");slide(115,".",".","R")
+    slide(5,"H",".","H");slide(5,".",".","H");slide(120,".",".","R")
     slide(10,"H",".","H");slide(10,"R",".","H");slide(119,".",".","H")
     slide(1,".","T","R");slide(1,".","T",".")
     slide(5,"H",".","H");slide(5,"R",".","H");slide(10,"T",".","T")
-    slide(10,"H","T","H");slide(5,"R",".","R")
+    slide(10,"H","T","H");slide(5,"R",".","H");slide(120,".",".","R")
     for _,test in ipairs({
       function(_,h)h.sheathed=false end,
       function(_,h)h.ride=true end,
@@ -424,20 +458,332 @@ def buffer_cases(layout):
     end
     slide(5,"H",".","H");slide(5,"R",".","H");slide(195,".","T",".")
     """)
-    for ms in (30,120,250):
+    for ms in (30,120,250,260,490,500):
         update(comboBuffer=True,comboMs=85,diveGrace=True,diveMs=ms)
         assert g.report.diveMs==ms and g.report.comboMs==85
         g.slide(10,"H",".","H");g.slide(10,"R",".","H")
         for _ in range(ms//10-1):g.slide(10,".",".","H")
         g.slide(10,".","T","R")
+        g.slide(10,"H",".","H");g.slide(10,"R",".","H")
+        for i in range(1,ms//10):
+            g.slide(10,".","T" if i==1 else ".","H")
+        g.slide(10,".",".","R");g.slide(10,".",".",".")
         g.edge(10,"T.","..");g.edge(77,"HT","TT");g.edge(10,"RR","RR")
-    for ms in (20,121,260,'120'):
+    # A late evade at 350 ms should only overlap sprint in the longer window.
+    for ms in (250,500):
+        update(diveGrace=True,diveMs=ms)
+        g.slide(10,"H",".","H");g.slide(10,"R",".","H")
+        for t in range(10,511,10):
+            g.slide(10,".","T" if t==350 else ".", "H" if t<ms else "R" if t==ms else ".")
+        assert g.report.dive.commandEvades==(1 if ms==500 else 0)
+        if ms==500: assert g.report.dive.lastEvadeMs==350
+    # Read-only diagnostics: use synthetic enum values, not numeric assumptions.
+    lua.execute("""
+        local dump=json.dump_file
+        testLog=nil
+        json.dump_file=function(path,t)
+            if path=="WildsInputManager.dive.json" then testLog=t;return true end
+            return dump(path,t)
+        end
+        local oldFind=sdk.find_type_definition
+        local function enum(values)
+            local result={}
+            for name,id in pairs(values) do
+                result[#result+1]={is_literal=function()return true end,get_name=function()return name end,get_data=function()return id end}
+            end
+            return {get_fields=function()return result end}
+        end
+        sdk.find_type_definition=function(name)
+            if name=="app.HunterDef.ACTION_ATTR" then return enum({DASH=101,RUN=102,DODGE=103}) end
+            if name=="app.HunterDef.DODGE_TYPE" then return enum({TEST_DODGE=17}) end
+            if name=="app.HunterCharacter" then
+                return {get_method=function(self,n)
+                    assert(n=="beginDodgeNoHit")
+                    return {get_param_types=function()return {{get_full_name=function()return "app.HunterDef.DODGE_TYPE" end}} end}
+                end}
+            end
+            return oldFind(name)
+        end
+        local hook=sdk.hook
+        testNative=nil
+        sdk.hook=function(m,pre,post)
+            if type(m)=="table" then assert(not testNative);testNative=pre;return end
+            return hook(m,pre,post)
+        end
+        sdk.to_int64=function(x)return x end
+        local orig=diveHunter.call
+        diveHunter.call=function(self,name,id)
+            if name=="get_BaseActionController" then
+                return {call=function()return {get_type_definition=function()return {get_full_name=function()return "app.TestAction" end} end,
+                    call=function()return 777 end}end}
+            end
+            if name=="isActionAttrCurrentAction(app.HunterDef.ACTION_ATTR)" then return id==102 end
+            return orig(self,name,id)
+        end
+    """)
+    assert update(diveTrace="true")==g.report.rejectedRevision
+    for ms in (0,500):
+        rev=update(diveTrace=True,diveGrace=ms>0,diveMs=ms or 120)
+        assert g.report.diveTrace and not g.report.traceError and not g.report.bufferError
+        g.slide(10,"H",".","H")
+        g.slide(10,"R",".","H" if ms else "R")
+        for _ in range(2):g.slide(100,".",".","H" if ms else ".")
+        g.slide(100,".","T","H" if ms else ".")
+        lua.execute('testNative({[2]={},[3]=17});testNative({[2]=diveHunter,[3]=17})')
+        g.slide(60,".",".","H" if ms else ".")
+        g.advance(12)
+        assert g.testLog.edition==g.report.edition and not g.testLog.error
+        rows=[r for r in g.testLog.rows.values() if r.revision==rev]
+        assert [r.event for r in rows]==['settings','dash','release','evade','nativeDodge','follow']
+        event=rows[3]
+        assert event.afterReleaseMs==300 and event.graceMs==ms
+        assert event.rawEvade and not event.rawDash and event.commandEvade
+        assert event.mergeDash==event.commandDash==event.commandVirtual==event.extended==bool(ms)
+        assert event.RUN and not event.DASH and event.guideId==777 and event.action=="app.TestAction"
+        assert rows[4].type=="TEST_DODGE" and rows[4].afterEvadeMs==0
+    update(diveTrace=False,diveGrace=False)
+    assert [r.graceMs for r in g.testLog.rows.values() if r.event=="evade"]==[0,500]
+    before=len(g.testLog.rows)
+    g.slide(10,"H","T","H")
+    g.advance(15)
+    assert len(g.testLog.rows)==before and not g.report.diveTrace
+    # A real hold is the positive control, and a sealed key must be distinguishable.
+    update(diveTrace=True,diveGrace=True,diveMs=500)
+    g.slide(10,"H",".","H")
+    g.slide(10,"H","T","H")
+    lua.execute('slide(10,"R",".","R",function(c,h,m,v)v._Keys[7]._IsSealed=true end)')
+    g.advance(10)
+    n=len(g.testLog.rows)
+    held,blocked=g.testLog.rows[n-1],g.testLog.rows[n]
+    assert held.event=="evade" and held.rawDash and held.commandDash and not held.extended and held.afterReleaseMs is None
+    assert blocked.stop=="evade-or-wheel-blocked" and not blocked.mergeDash
+    # Optional actor metadata may be unavailable. Never turn unknown into false.
+    lua.execute("""
+        local orig=diveHunter.call
+        diveHunter.call=function(self,n,...)
+            if n=="get_BaseActionController" or n:find("isActionAttr") then error("not available") end
+            return orig(self,n,...)
+        end
+    """)
+    update(diveTrace=True)
+    g.slide(10,".","T",".")
+    g.advance(10)
+    absent=g.testLog.rows[len(g.testLog.rows)]
+    assert absent.event=="evade" and absent.DASH is None and absent.action is None and not g.report.bufferError
+    for _ in range(54):
+        g.slide(10,"H",".","H");g.slide(10,"R",".","R")
+    g.advance(10)
+    assert len(g.testLog.rows)==96 and g.testLog.rows[96].event=="release"
+    update(diveTrace=False,diveGrace=True,diveMs=500)
+    print("PASS: independent dive A/B records, actual action signals, input restoration, isolation, retention and bounds",g.report.edition)
+    # A failed second write must restore both layers and leave the physical pad intact.
+    lua.execute("""
+    slide(5,"H",".","H")
+    slide(5,"R","T","H",function(c)c.loseHold=true;c.commandFail=true end)
+    assert(report.bufferError and report.diveMs==0)
+    slide(10,".","T",".")
+    """)
+    update(diveGrace=True,diveMs=250)
+    assert not g.report.bufferError and g.report.dive.windows==0
+    for ms in (20,121,495,501,510,'120'):
         assert update(diveGrace=True,diveMs=ms)==g.report.rejectedRevision
     g.slide(5,"H",".","H");g.slide(5,"R",".","H")
     update(diveGrace=False)
     assert g.report.diveMs==0
     g.slide(5,".","T",".");g.slide(5,"H",".","H");g.slide(5,"R",".","R")
     print("PASS: sprint continuity, release, slide, expiry, guards, combo isolation, hot toggle",g.report.edition)
+
+    # Synthetic actors deliberately differ from staged inputs. A paired command
+    # must not be treated as proof that a particular game action occurred.
+    lua.execute("""
+        local priorDump=json.dump_file
+        pairLog=nil;pairWrites=0
+        json.dump_file=function(path,t)
+            if path=="WildsInputManager.combo.json" then
+                pairWrites=pairWrites+1;pairLog=t
+                return true
+            end
+            return priorDump(path,t)
+        end
+        local prev=diveHunter.call
+        currentMove="cIdle"
+        diveHunter.call=function(self,name,...)
+            if name=="get_BaseActionController" then
+                return {call=function()return {
+                    get_type_definition=function()return {get_full_name=function()return "app.Wp03Action."..currentMove end}end,
+                    call=function()return currentMove=="cBackSlash" and -37508024 or 111 end}end}
+            end
+            return prev(self,name,...)
+        end
+        local m=diveCtrl:call("get_MergedVirtualInput")
+        local function lag()
+            local worker={[0]={_LagTimer=.037},get_size=function()return 1 end}
+            return {call=function(self,name)
+                if name=="get_LagWorker" then return worker end
+                return ({get_LagTime=.05,get_LagFrame=3,get_LastRawTriggerIndex=2})[name]
+            end}
+        end
+        lagArray={[0]=lag(),lag(),get_size=function()return 2 end}
+        m._LaggedKeys=lagArray
+        function attack(dt,input,want,command,act,during,setup)
+            currentMove=act or "cIdle"
+            edge(dt,input,want)
+            command=command or want
+            for i=0,1 do
+                local k=diveKey();local f=command:sub(i+1,i+1)
+                k._On=f=="T" or f=="H";k._OnTrigger=f=="T";k._OffTrigger=f=="R"
+                m._Keys[i]=k
+            end
+            if setup then setup(m) end
+            preCommand({[2]=diveCtrl})
+            local flags=diveFlags(m._Keys[0])..diveFlags(m._Keys[1])
+            assert(flags==(during or command),"command stage "..flags.." wanted "..(during or command).." "..tostring(report.bufferError))
+            assert(postCommand(99)==99)
+            assert(diveFlags(m._Keys[0])..diveFlags(m._Keys[1])==command,"command restoration")
+        end
+    """)
+    assert update(comboTrace="true")==g.report.rejectedRevision
+    for ms in (0,40,85):
+        rev=update(comboTrace=True,comboBuffer=ms>0,comboMs=ms or 40)
+        assert g.report.comboTrace and not g.report.bufferError
+        g.attack(10,"T.",".." if ms else "T.")
+        g.attack(40,"H.",".." if ms==85 else "T." if ms else "H.")
+        g.attack(20,"HT","TT" if ms==85 else "HT")
+        g.attack(20,"RR","RR",None,"cBackSlash" if ms==85 else "cUSlash")
+        g.advance(14)
+        assert g.pairLog.edition==g.report.edition and not g.pairLog.error
+        t=g.pairLog.rows[len(g.pairLog.rows)]
+        assert t.revision==rev and t.bufferMs==ms and t.first==1 and t.gapMs==60 and t.firstStillDown
+        assert t.waitMs==t.commandMs==min(ms,60) and bool(t.commandTogether)==(ms==85)
+        assert t.samples[1].lag1.ms==50 and t.samples[1].lag2.frames==3 and t.samples[1].lag1.workers[1]==.037
+        assert t.actions[2].name==('app.Wp03Action.cBackSlash' if ms==85 else 'app.Wp03Action.cUSlash')
+    assert [r.bufferMs for r in g.pairLog.rows.values()]==[0,40,85]
+    g.attack(5,".T","..");g.attack(55,"TH","TT","T.",None,"TT")
+    g.attack(10,"RR","RR",None,"cRightStepSlash")
+    g.advance(14)
+    t=g.pairLog.rows[4]
+    assert t.first==2 and t.gapMs==55 and t.waitMs==55 and t.sentTogether and t.commandTogether
+    assert t.commandMs==55 and t.actions[2].name.endswith("cRightStepSlash")
+    assert any(s.beforeRepair=="T." and s.repaired and s.command=="TT" for s in t.samples.values())
+    g.attack(5,"TT","TT");g.attack(10,"RR","RR")
+    g.attack(10,"T.","..");g.attack(30,"R.","T.");g.attack(15,".T","RT");g.attack(10,".R",".R")
+    g.attack(10,"T.","..");g.attack(50,"H.","..");g.attack(50,"H.","T.");g.attack(10,"R.","R.")
+    g.advance(14)
+    assert g.pairLog.rows[5].gapMs==0 and g.pairLog.rows[5].waitMs==0
+    assert g.pairLog.rows[6].waitMs==30 and g.pairLog.rows[6].gapMs==45 and not g.pairLog.rows[6].firstStillDown
+    assert g.pairLog.rows[7].waitMs==100 and g.pairLog.rows[7].gapMs is None
+    update(comboTrace=True,comboBuffer=False)
+    lua.execute("""
+        for _,fn in ipairs({
+            function(c,h,m)m.style=1 end,function(c,h)h.sheathed=true end,
+            function(c,h)h.ride=true end,function(c,h,m,v)v._SealAll=true end,
+            function(c,h,m,v)v._Keys[14]._On=true end,function(c)c.owner={} end
+        }) do edge(5,"T.","T.",fn) end
+        diveCtrl:call("get_MergedVirtualInput")._LaggedKeys=nil
+    """)
+    g.attack(10,'T.','T.');g.advance(14)
+    assert len(g.pairLog.rows)==8 and g.pairLog.rows[8].samples[1].lag1 is None
+    for _ in range(50):
+        g.attack(5,'TT','TT');g.attack(5,'RR','RR')
+    g.advance(14)
+    assert len(g.pairLog.rows)==48 and g.pairLog.rows[48].seq==58
+    update(comboTrace=False,comboBuffer=False)
+    writes=g.pairWrites
+    g.attack(5,"TT","TT");g.advance(14)
+    assert writes==g.pairWrites and not g.report.comboTrace
+    update(comboTrace=False,comboBuffer=True,comboMs=40)
+    for ms,cmd,want in ((20,".T","TT"),(40,"HT","TT"),(20,"..",".."),(20,"RT","RT"),(42,".T",".T")):
+        g.attack(5,"T.","..");g.attack(ms,"HT","TT",cmd,None,want);g.attack(5,"RR","RR")
+    g.attack(5,"TT","TT",".T");g.attack(5,"RR","RR")
+    lua.execute("""
+        for _,setup in ipairs({
+            function(m)m._Keys[0]._IsSealed=true end,function(m)m._Keys[1]._IsSealed=true end,
+            function(m)diveRaw._Keys[0]._On=false end,function(m)diveRaw._Keys[1]._OnTrigger=false end
+        }) do
+            attack(5,"T.","..");attack(20,"HT","TT",".T",nil,nil,setup);attack(5,"RR","RR")
+        end
+        for _,id in ipairs({2,3}) do
+            local function modifier(c,h,m,v,raw)v._Keys[id]._On=true;raw._Keys[id]._On=true end
+            edge(5,"T.","T.",modifier)
+            diveRaw._Keys[id]=diveKey();diveVirtual._Keys[id]=diveKey();edge(5,"R.","R.")
+            edge(5,"T.","..");edge(5,"H.","T.",modifier)
+            diveRaw._Keys[id]=diveKey();diveVirtual._Keys[id]=diveKey();edge(5,"R.","R.")
+        end
+    """)
+    assert not g.report.bufferError and writes==g.pairWrites
+    update(comboBuffer=False,comboTrace=False)
+    print("PASS: same-frame pair repair, restoration, sealed/released input and guard bypass")
+    if layout.get("edition")=="Ascendance":
+        # Two synthetic guard follow-ups. These test observation, not game semantics.
+        g.equipped=9
+        update(comboTrace=True,comboBuffer=False,schema=2,actions={"ATTACK_SP_B":"L1","DASH":"L1","BOOST_TRIGGER":"L1"})
+        lua.execute("""
+        local prior=sdk.get_managed_singleton
+        local function arr(...)local v={...};local t={get_size=function()return #v end};for i,x in ipairs(v)do t[i-1]=x end;return t end
+        local guide={_IsTrainingArea=true,call=function(self,n)
+            if n=="get_CurrentActionGuideBoostParam" then
+                return {ActionGuideID=999,PadKeys=arr(58,-1),PadKeyInputTypes=arr(0),ExPadKey=3,MultiInputType=0,IsBoost=true}
+            end
+            if n=="get_IsPlEnableTriggerBoost" then return true end
+            return {WeaponType=9,ActionGuideID=-888161664,TransitionActionParams=arr(
+                {ActionGuideID=-1598306688,PadKeys=arr(0,-1),PadKeyInputTypes=arr(0),MultiInputType=0})}
+        end}
+        sdk.get_managed_singleton=function(n)
+            if n=="app.GUIManager" then return {call=function()return guide end} end
+            return prior(n)
+        end
+        local orig=diveHunter.call
+        diveHunter.call=function(self,n,...)
+            if n=="get_WeaponHandling" then return {call=function()return currentMove=="cBoostGuard" end} end
+            if n=="get_BaseActionController" then return {call=function()return {
+                get_type_definition=function()return {get_full_name=function()return "app.Wp09Action."..currentMove end}end,
+                call=function()return 999 end}end} end
+            return orig(self,n,...)
+        end
+        local function buttons(press)
+            for _,v in ipairs({diveRaw,diveVirtual,diveCtrl:call("get_MergedVirtualInput")}) do
+                for _,i in ipairs({2,3,9,58}) do
+                    local k=diveKey();k._OnTrigger=press and i~=2;k._On=i==2 or press;v._Keys[i]=k
+                end
+            end
+        end
+        buttons(true);guide._IsTrainingArea=false;attack(5,"..","..",nil,"cGuard")
+        guide._IsTrainingArea=true;attack(5,"..","..",nil,"cGuard")
+        buttons(false);attack(20,"..","..",nil,"cBoostGuard")
+        attack(10,"T.","T.",nil,"cGuard");attack(25,"R.","R.",nil,"cChangeSwordToAxeAttack")
+        for i=0,13 do
+            equipped=i
+            attack(10,"T.","T.",nil,"cGuard")
+            attack(10,"R.","R.",nil,"cEnd")
+        end
+        equipped=9
+        diveHunter.sheathed=true
+        attack(10,"..","..",nil,"cIdle")
+        edge(5,"..","..",function(c,h,m,v,raw)
+            h.sheathed=true
+            for _,x in ipairs({v,raw}) do
+                for _,id in ipairs({54,55}) do x._Keys[id]._OnTrigger=true;x._Keys[id]._On=true end
+            end
+        end)
+        for _,x in ipairs({diveVirtual,diveRaw})do x._Keys[54]=diveKey();x._Keys[55]=diveKey()end
+        sdk.get_managed_singleton=prior;diveHunter.call=orig
+        for _,v in ipairs({diveRaw,diveVirtual,diveCtrl:call("get_MergedVirtualInput")})do v._Keys[2]=diveKey() end
+        """)
+        g.advance(14)
+        assert not g.pairLog.error and len(g.pairLog.guides)==17,g.pairLog.error
+        assert not g.pairLog.guides[17].drawn and g.pairLog.guides[17].samples[1].raw[6:8]=='TT'
+        assert [g.pairLog.guides[i+3].wp for i in range(14)]==list(range(14))
+        assert not g.pairLog.guides[3].transitions and g.pairLog.guides[12].transitions and not g.pairLog.guideError
+        guard1,guard2=g.pairLog.guides[1],g.pairLog.guides[2]
+        assert guard1.bindings.BOOST_TRIGGER=='L1' and guard1.guideId==-888161664
+        assert guard1.transitions[1].pad[1]==0 and guard1.boost.pad[1]==58 and guard1.boost.extra==3 and guard1.IsPlEnableTriggerBoost
+        assert guard1.samples[1].raw==guard1.samples[1].command=="H..TTT"+"."*10
+        assert guard1.samples[2].triggerSuccess and guard2.samples[1].command=="HT"+"."*14
+        assert guard1.actions[2].name.endswith("cBoostGuard") and guard2.actions[2].name.endswith("cChangeSwordToAxeAttack")
+        g.equipped=3
+        update(comboTrace=False,comboBuffer=False)
+        print("PASS: simulated Charge Blade guard guide, raw and command inputs, actions and training restriction")
+    print("PASS: attack log off/40/85, native lag, both orders, action changes, solo delay, guards, bounded retention",g.report.edition)
 
     action=dict(title="test",on=True,keep=False,scope="all",phase="drawn",input=["L3"],output=["ATTACK_00","ATTACK_01"])
     update(routes=[action])
@@ -507,6 +853,105 @@ def buffer_cases(layout):
     lua.execute('mapped({[10]="T"},{[0]="T"},function(c,h)h.sheathed=true end)')
     update(routes=[])
     lua.execute('mapped({[10]="T"},{[0]=".",[10]="T"})')
+    # Same physical input for the two independent game actions on View / Back / Minus.
+    cfgwheel=dict(bindings=dict(zip(keys,keys)),actions={"ITEM_SLIDER_OPEN":"CREATE"},style=1,share=False,wheelMode="split")
+    update(**cfgwheel)
+    assert g.report.wheelMode=="split" and g.report.wheelMs==180 and not g.report.bufferError
+    lua.execute("""
+    function wheel(dt,src,want,opt)
+        time=time+(dt-12)/1000
+        local source={[14]=src:sub(1,1),[34]=src:sub(2,2)}
+        local expect={[14]=want:sub(1,1),[34]=want:sub(2,2)}
+        -- All four faces, the d-pad actions and camera axes must pass through.
+        for _,i in ipairs({0,1,7,31,40,42,43,48,72,73,74,75}) do source[i]="H";expect[i]="H" end
+        mapped(source,expect,opt)
+    end
+    wheel(10,"TT","..");wheel(100,"HH","..");wheel(79,"RR",".T");wheel(10,"..",".R")
+    wheel(10,"TT","..");wheel(100,"HH","..");wheel(80,"HH","T.");wheel(20,"HH","H.")
+    wheel(12,"RR","R.");wheel(12,"..","..")
+    wheel(10,"TT","..");wheel(100,"HH","..");wheel(80,"RR","T.");wheel(10,"..","R.")
+    wheel(10,"TT","..");wheel(250,"HH","..");wheel(10,"RR","..")
+    wheel(10,"TT","..");wheel(10,"HH","HH",function(c,h,m,v)v._SealAll=true end)
+    wheel(10,"RR","..")
+    wheel(10,"TT","TT",function(c,h,m)m.style=1 end)
+    wheel(10,"TT","TT",function(c)c.owner={} end)
+    wheel(10,"TT","..")
+    """)
+    update(**cfgwheel,wheelMs=500)
+    assert g.report.wheelMs==500
+    lua.execute('wheel(10,"RR","..");wheel(10,"TT","..");for i=1,4 do wheel(100,"HH","..") end;wheel(100,"HH","T.");wheel(15,"RR","R.")')
+    for bad in (90,181,510,"180",False):
+        assert update(wheelMs=bad)==g.report.rejectedRevision
+    assert update(wheelMode='invalid')==g.report.rejectedRevision
+    update(wheelMode="split",share=True)
+    lua.execute("""
+        wheel(1,"T.","..");wheel(10,"R.",".T");wheel(10,".T",".T")
+        wheel(1,"T.","..");wheel(10,"RT",".T");wheel(10,".H",".H")
+        local function sealed(c,h,m,v)v._Keys[34]._IsSealed=true end
+        wheel(1,"T.","..",sealed);wheel(100,"H.","..",sealed);wheel(80,"H.","T.",sealed)
+        wheel(10,"R.","R.",sealed)
+        wheel(1,"T.","..",sealed);wheel(10,"R.","..",sealed)
+    """)
+    tap=dict(cfgwheel,wheelMode="tapWheel")
+    update(**tap)
+    assert g.report.wheelMode=="tapWheel" and g.report.wheelMs==1000 and not g.report.bufferError
+    lua.execute("""
+        function waitMap(n)
+            for i=1,n do wheel(100,"HH","..") end
+        end
+        -- Tap toggles immediately on release. Keep the native wheel held hands-free.
+        wheel(10,"TT","..");wheel(35,"RR","T.");wheel(5,"..","H.");wheel(100,"..","H.")
+        wheel(10,"TT","R.");wheel(15,"RR","..");wheel(15,"..","..")
+        -- 999 ms is still a tap. A hold from an open wheel closes it first.
+        wheel(10,"TT","..");waitMap(9);wheel(99,"RR","T.");wheel(10,"..","H.")
+        wheel(10,"TT","R.");waitMap(9);wheel(100,"HH",".T");wheel(10,"HH",".R")
+        waitMap(4);wheel(10,"RR","..");wheel(10,"..","..")
+        -- Closed to map, with no wheel frame, even on release at the boundary.
+        wheel(10,"TT","..");waitMap(9);wheel(100,"RR",".T");wheel(12,"..",".R")
+        wheel(10,"TT","..");waitMap(9);wheel(100,"HH",".T");wheel(10,"RR",".R")
+        wheel(10,"TT","..");waitMap(5);wheel(200,"HH","..");wheel(10,"RR","..")
+        wheel(10,"TT","..");wheel(10,"RR","T.");wheel(10,"..","..",function(c,h,m,v)v._SealAll=true end)
+        wheel(12,"..","..")
+        wheel(10,"TT","TT",function(c,h,m)m.style=1 end)
+        wheel(10,"TT","TT",function(c)c.owner={} end)
+        wheel(10,"TT","..");waitMap(9)
+        wheel(100,"H.","..",function(c,h,m,v)v._Keys[34]._IsSealed=true end)
+        wheel(10,"RR","..")
+        wheel(10,"TT","..");waitMap(4)
+    """)
+    for threshold in (500,850,1500):
+        update(**tap,mapHoldMs=threshold,wheelMs=280)
+        assert g.report.wheelMs==threshold
+        g.wheel(10,"RR","..")
+        g.wheel(10,"TT","..")
+        g.waitMap((threshold-1)//100)
+        g.wheel(threshold%100 or 100,"HH",".T")
+        g.wheel(15,"HH",".R")
+        g.wheel(10,"RR","..")
+    for bad in (450,510,1550,"1000",False):
+        assert update(**tap,mapHoldMs=bad)==g.report.rejectedRevision
+    update(**tap,comboBuffer=True,diveGrace=True,routes=[action])
+    lua.execute("""
+        wheel(12,"TT","..");wheel(12,"RR","T.")
+        mapped({[10]="T"},{[0]=".",[14]="H",[10]="T"})
+        wheel(12,"..","H.")
+    """)
+    update(**tap,enabled=False)
+    lua.execute('wheel(10,"..","..");wheel(10,"TT","TT");wheel(10,"RR","RR")')
+    print("PASS: tap wheel, second press, map hold, timing boundaries, guards and disable",g.report.edition)
+    update(wheelMode="toggle",comboBuffer=True,diveGrace=True,routes=[action])
+    assert g.report.wheelMode=="toggle" and not g.report.bufferError
+    lua.execute("""
+        wheel(1,"T.","T.");wheel(10,"H.","H.");wheel(10,"R.","H.")
+        mapped({[10]="T"},{[0]=".",[14]="H",[10]="T"})
+        wheel(10,"..","H.");wheel(10,"T.","R.");wheel(10,"H.","..");wheel(10,"R.","..")
+        wheel(1,"T.","T.");wheel(10,"R.","H.");wheel(200,"..","..")
+        wheel(1,"T.","T.");wheel(10,"R.","H.");wheel(10,"..","..",function(c,h,m,v)v._SealAll=true end)
+        wheel(10,"..","..");wheel(10,"T.","T.");wheel(10,"R.","H.")
+    """)
+    update(wheelMode="hold")
+    lua.execute('wheel(12,"..","..");wheel(1,"T.","T.");wheel(10,"R.","R.")')
+    print("PASS: split timing, toggle, input isolation, stale holds and restoration",g.report.edition)
     print('PASS: simultaneous outputs, trigger priority, source policy, weapon, phase, guards and removal',g.report.edition)
     print('PASS: frame pairing, tap release, restoration, input guards, hot reload and fault handling',g.report.edition)
 buffer_cases(basecfg)
@@ -515,20 +960,53 @@ def betaCase(c):
     g.tick=None
     g.report=None
     g.cfg=lua.table_from(c,recursive=True)
-    lua.execute(shim);lua.execute(program)
+    lua.execute(shim)
+    if c.get('wheelMode') in ('split','toggle','tapWheel'):
+        lua.execute("""
+        local find=sdk.find_type_definition
+        sdk.find_type_definition=function(n)
+            if n=="app.cPlayerCommandController" or n=="ace.cKeyBase" then return {get_method=function(self,k)return k end} end
+            return find(n)
+        end
+        thread={get_hook_storage=function()return {} end}
+        sdk.hook=function(method,before,after)assert(method=="mergeAndUpdateInput")end
+        """)
+    lua.execute(program)
     lua.execute('if tick then for i=1,750 do time=i/10;tick() end end')
     return g.report
+example=json.loads((base/'data/WildsInputManager.json').read_text(encoding='utf-8-sig'))
+checked=betaCase(example)
+assert checked.state=='active' and checked.rechecked and checked.actions.ITEM_SLIDER_OPEN.physical=='CREATE'
 def exported_presets(edition):
     if len(sys.argv)<2: return
     for style in range(1,6):
         path=pathlib.Path(sys.argv[1])/f'new-{edition}-{style}.json'
         layout=json.loads(path.read_text(encoding='utf-8-sig'))
+        if edition==0 and style==3:
+            assert all(layout[k]==v for k,v in example.items()),'bundled example differs from editor'
         assert not layout.get('turns') and not layout.get('weapons')
         result=betaCase(layout)
         assert result.state=='active' and result.rechecked,(style,result.note)
-        for action,key in dict(ATTACK_00='R1',ATTACK_01='L1',ITEM='S',DODGE='W',DASH_TOGGLE='L3',
-                               PT_DISMOUNT='W',ITEM_SLIDER_OPEN='CREATE' if style in [3,4] else 'E').items():
-            assert result.actions[action].physical==key,(edition,style,action)
+        ps=style in [3,4]
+        assert result.wheelMode==('toggle' if ps else 'tapWheel') and not result.bufferError
+        assert result.wheelMs==(0 if ps else 1000)
+        for action,key in dict(ATTACK_00='R1',ATTACK_01='N',ATTACK_SP_B='L1',
+                               DASH='L1',CAMERA_RESET='E',PT_CALL_KEEP='E',
+                               ITEM='W',DODGE='S',DASH_TOGGLE='L3',PT_DISMOUNT='S',WEAPON_OFF='W',
+                               PT_CALL='UP',
+                               ITEM_SLIDER_OPEN='CREATE').items():
+            actual=result.actions[action].physical if result.actions[action] else result.unchanged[action]
+            assert actual==key,(edition,style,action,actual)
+        if edition==1:
+            assert result.unchanged.BOOST_WEAPON_OFF=='R1' and result.unchanged.BOOST_WEAPON_OFF_DASH=='R1'
+            for key in ('BOOST_TRIGGER',):
+                row=result.actions[key]
+                assert row.physical=='L1' and row.icon==result.actions.ATTACK_SP_B.icon,(style,key,row)
+                assert row.icon!=result.actions.ATTACK_00.icon
+            assert result.unchanged.BOOST_ONOFF_L=='L3' and result.unchanged.BOOST_ONOFF_R=='R3'
+        else:
+            assert not any(key.startswith('BOOST_') for key in layout['actions'])
+        assert result.unchanged.FACILITY=='S' and result.unchanged.UI_DECIDE=='S'
         if style in [3,4]:
             assert result.actions.MAP_CHANGE.physical=='TOUCH'
         else:

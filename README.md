@@ -2,7 +2,7 @@
 
 **手柄自由改键 · 组合键绑定 · 集中模式左摇杆接管**
 
-适用于《怪物猎人 荒野》和《凌越》的 Windows 手柄改键工具。把攻击换到肩键，菜单照旧翻页。常用的组合可以绑到一颗键上。按住集中时，也能为指定招式选择左摇杆起手方向和准星恢复时机。
+适用于《怪物猎人 荒野》和《凌越》的 Windows 手柄改键工具。把攻击换到肩键，菜单照旧翻页。常用的组合可以绑到一颗键上。开集中时默认瞄哪打哪，也能给指定招式改用左摇杆选方向。
 
 14 种武器独立保存布局，装备后自动切换。游戏开着也能改，点「保存配置」后等管理器确认即可。
 
@@ -10,11 +10,11 @@
 
 ![手柄编辑主页，选中 R1 后在右侧查看并调整关联动作](docs/images/wilds.png)
 
-## 0.17.0 新增手柄编辑
+## 手柄编辑
 
 按一下手柄上的键，右侧就会列出它绑定的动作。点图中的按键可锁定选择，没接手柄也能用鼠标编辑。想按动作查找，切换到「动作列表」即可。
 
-- **常用组合攻击**　点手柄下方的「设置快捷键」，例如用 L3 同时输入两种普通攻击。R1 和 L1 仍可单独使用。
+- **常用组合攻击**　点手柄下方的「设置快捷键」，例如用 L3 同时输入两种普通攻击。两颗普通攻击键仍可单独使用。
 - **自定义组合**　选择触发键，点「为 R1 添加组合键映射」等对应按钮。每条映射可用 1–3 键触发、同时输出 1–5 项，按武器和拔刀状态生效。可以选择是否保留原键功能。
 - **一键诊断**　从右上角「?」检查游戏路径、框架、脚本和保存回执。
 
@@ -29,9 +29,11 @@
 
 ## 先试一套布局
 
-以 DualSense 的「新版」预设为例，按 **R1 / L1** 出普通攻击，**□** 回避，**×** 使用道具。长按 **SHARE** 打开快捷盘，按触摸板打开地图。菜单确认和取消保持原来的操作。
+选择「使用案例」试试这套布局。DualSense 上，**R1 / △** 为两种普通攻击，**L1** 冲刺，**×** 回避，**□** 使用道具。按 **↑** 召唤鹭鹰龙，单击 **SHARE** 打开快捷盘，再按一次关闭，按触摸板打开地图。菜单确认和取消保持原来的操作。
 
-没有触摸板的手柄默认长按右侧面键开快捷盘。请按游戏内的快捷盘类型检查同键提示，也可以自己换入口。
+Xbox 和 Switch Pro 用 **↑** 召唤鹭鹰龙，**LB / L** 冲刺。短按 **View / Back / −** 打开或关闭快捷盘，长按 1 秒打开地图。打开「操作辅助 → 快捷盘操作」可把地图长按时间调到 0.5–1.5 秒。已有配置和自定义预设保持原样。
+
+打开「操作辅助 → 快捷盘操作」即可查看当前按键的用法。需要换键时，先核对箭头两边的变化，再点「使用推荐按键」。长按时间保持不变。点「应用」并保存。快捷盘入口避开了十字键和四个面键。四种盘内布局与右摇杆选取仍需实机确认。
 
 | 想做什么 | 在哪里设置 |
 | --- | --- |
@@ -42,22 +44,36 @@
 | 想知道某颗键控制什么 | 在「手柄编辑」按下实体键查看动作，点图中按键可锁定 |
 | 保存后没有效果 | 在「游戏管理」运行「一键诊断」，检查当前游戏和脚本回执 |
 | 两个攻击键按不齐 | 在「操作辅助」打开「优化组合键出招」。从 40 毫秒试起，单按觉得慢就调低 |
-| 从奔跑滑到回避 | 开启「飞扑宽限」，收刀后背向怪物奔跑，保持方向滑到回避键。可从 120 毫秒试起 |
-| 集中时用左摇杆调整起手方向 | 打开「出招方向修正」，勾选招式并调整准星恢复时机。默认关闭 |
+| 从奔跑滑到回避 | 「飞扑宽限」短暂延续手柄冲刺输入，已在《凌越》实机观察到效果。可在「操作辅助」中勾选「记录飞扑测试（本地）」做对照 |
+| 集中时用左摇杆调整起手方向 | 打开「出招方向修正」，勾选招式，选择用摇杆控制多久。默认关闭 |
 | 分享整套布局 | 从右下角「配置库」另存为 JSON。可导入、改名或更换存放目录 |
 
 <details>
-<summary>查看《凌越》与铳枪增幅方向修正示例</summary>
+<summary>查看《凌越》手柄布局与出招方向示例</summary>
 
 ![凌越的手柄布局和飞扑宽限](docs/images/ascendance.png)
 
-![铳枪的 15 个增幅阶段可以逐项设置，实验功能默认关闭](docs/images/focus.png)
+![勾选特殊纳刀并选择前半招，其他招式仍按准星方向出招](docs/images/focus.png)
 
 </details>
 
+## 0.20.3 出招方向修正
+
+「出招方向修正」默认打开「推荐接管」。点击「更多招式」自行选择其他战斗招式。新方案默认不勾选，推荐不代表已经验证接管收益。[查看分析口径](docs/Turn-parameters.md)
+
+### 改键提示
+
+**原版同键动作**　手柄图在动作名下方标出原版按键。改一项后，点底部「查看」可挑选其他动作。以原版 R1 为例，冲刺、集中弱点攻击和增幅发动动作会互相推荐。已改过的项目、两项增幅纳刀操作和其他场景的操作默认不勾选。确认前可查看新增冲突。点「只改刚才那项」或忽略提示即可单独改键。通用修改保留已有武器覆盖。
+
+**《凌越》的两个增幅输入**　原版 R1 对应「增幅发动动作」（键盘 Z），同时按 L3 + R3 对应「增幅发动」（键盘 G）。双摇杆放在同一行，两个键都能改。内置「使用案例」把前者改到 L1（Xbox 为 LB，Switch 为 L），普通攻击 1 留在 R1（RB、R），双摇杆保持原样。
+
+**保留旧布局**　在「动作列表 → 增幅」查看实际按键。若普通攻击 1 和增幅发动动作都在 R1，冲刺和集中弱点攻击都在 L1，点「将『增幅发动动作』改为 L1」，再保存配置。若只想改盾斧，请先在「武器配置」选择盾斧。进训练场后，在剑模式按住 R2，分别核对变形斩和增幅的提示与实际输入。新布局的游戏内图标仍待实测。
+
+**优化组合键出招**　先试 40 毫秒。两次普通攻击输入相隔很短且第一键仍按住时，尝试让游戏在同一帧识别两键。按住格挡或集中弱点攻击时跳过等待。单按仍可能延迟，新逻辑只通过了离线测试。
+
 ## 安装
 
-**使用 0.17.1 构建时**　退出游戏和管理器，解压新版并运行其中的 EXE。选择「荒野」或「凌越」，点击主页下方的「更新脚本…」，核对游戏目录后点「更新脚本」。两款游戏分别检查。显示「脚本已安装」即可跳过。0.17.1 沿用 0.17.0 的两份脚本和内置框架。安装文件已包含在 EXE 中，无需联网。
+**使用 0.20.3时**　请先退出游戏和管理器，解压新版并运行其中的 EXE。选择「荒野」或「凌越」，点击主页下方的「更新脚本…」，核对游戏目录后点「更新脚本」。两款游戏分别检查。显示「脚本已安装」即可跳过。从 0.19.x 升级也要更新主脚本。可在「操作辅助」勾选「记录组合键测试（本地）」，分别在关闭优化、40 和 85 毫秒下测试。测完取消勾选并保存。从 0.20.0 至 0.20.2 升级也请更新方向脚本。主脚本保留 0.20.0，内置框架保持不变。安装文件已包含在 EXE 中，无需联网。
 
 需要 Windows x64、.NET Framework 4.8 和 Steam 版游戏。界面支持 15 种语言，提供五套手柄图标。仅修改手柄输入。
 
@@ -73,7 +89,7 @@
 ## 兼容性与反馈
 
 - 两款游戏的配置和招式记录分别保存。安装前请看[已测试版本与第三方说明](dist/Third-party.md)。程序未签名。
-- 支持分别设置《凌越》的 204 个增幅阶段。其中 186 个标为「实验」，游戏可能忽略或覆盖转向请求。新增转向和飞扑宽限仅通过离线测试，默认关闭。详见[采集说明](docs/Turn-parameters.md)。
+- 《凌越》单独提供可选的增幅招式。各版本只显示本版有依据的阶段，不从旧训练记录扩充动作列表。
 - [提交反馈](https://github.com/LelouchLan-yaya/WildsInputManager/issues) 时请附游戏版本、手柄型号、武器、原键和目标键，以及复现步骤。请遮住截图中的账户信息和私人路径。
 
 ## English
@@ -82,9 +98,17 @@ Remap controller actions for **Monster Hunter Wilds** and **Ascendance** while k
 
 **New in 0.17.0** — Select any button in the Pad editor to see its actions. Set a shortcut for both standard attacks, or map one to three triggers to as many as five simultaneous inputs. Choose whether to keep the original input. Open Diagnostics under **?** to check your installation. The new shortcuts have passed offline tests for both games and still need in-game verification.
 
-**For 0.17.1 builds**　Close the game and editor. Extract the new ZIP and run the new EXE. Select Wilds or Ascendance, click **Update scripts…** at the bottom of the main screen, check the game folder and click **Update scripts**. Repeat for the other game if needed. Skip this step if you see **Scripts installed**. Version 0.17.1 includes the same two scripts and optional framework as 0.17.0. Both are bundled in the EXE for offline setup. If REFramework is missing, **Install framework** offers to install both scripts at the same time. Script updates leave existing configurations and frameworks intact.
+**Actions with the same default button**　The controller view shows the original button under each action. After a change, review the suggestion at the bottom. Sprint, Focus Strike and Boost action are suggested together if still on their default button. Other contexts and customized bindings start unchecked. Review new conflicts before confirming or dismiss the suggestion to keep just your edit. Common edits preserve weapon overrides.
 
-Dive grace and experimental turn stages are off by default and have only been tested offline.
+**Ascendance Boost controls**　The original R1 input is **Boost action** (keyboard Z). Press L3 + R3 together to **Activate Boost** (keyboard G). Edit the two stick buttons on the same row. The built-in example moves Boost action to L1 (Xbox LB, Switch L), keeps Attack 1 on R1 (RB, R) and preserves the two stick buttons.
+
+**Keep your existing layout**　Under **Boost**, if Attack 1 and Boost action share R1 while Sprint and Focus Strike share L1, choose **Set Boost action to L1** and save. Select Charge Blade first to limit this edit to one weapon. In training, hold R2 in sword mode and compare the two prompts with the moves on R1 and L1. The in-game icons still need verification.
+
+**Combo input buffer**　Start at 40 ms. The script tries to deliver both attacks on the same frame when their presses overlap within the window. Holding Guard or Focus Strike skips the wait. Single attacks may still be delayed. These changes have offline coverage only.
+
+**For the 0.20.3 release**　Close the game and editor. Extract the new ZIP and run the new EXE. Select Wilds or Ascendance, click **Update scripts…** at the bottom of the main screen, check the game folder and click **Update scripts**. Repeat for the other game if needed. Skip this step if you see **Scripts installed**. The attack-pair recorder requires the 0.20.0 main Lua script. Update it even if you already use 0.19.x. Dive grace still supports up to 500 ms. Update the direction script when upgrading from 0.20.0 through 0.20.2. The main script stays at 0.20.0 and the optional framework is unchanged. If REFramework is missing, **Install framework** offers to install both scripts at the same time. Script updates leave existing configurations and frameworks intact.
+
+In Focus, attacks normally follow the reticle. Select **Recommended** or **More moves**, check the moves you want and choose how long stick input takes priority. Suggestions are optional. Individual moves still need in-game verification. Training logging is available under **Diagnostics**.
 
 [Download the Unified ZIP](https://github.com/LelouchLan-yaya/WildsInputManager/releases/latest) · [Installation and controls](dist/Quick-start.md) · [Compatibility](dist/Third-party.md)
 

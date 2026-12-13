@@ -14,13 +14,19 @@ using System.Collections.Generic;
 using Microsoft.Win32;
 using System.Diagnostics;
 
-[assembly: System.Reflection.AssemblyVersion("0.17.1.0")]
+[assembly: System.Reflection.AssemblyVersion("0.20.3.0")]
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.8")]
 [assembly: System.Reflection.AssemblyProduct("Wilds Input Manager")]
 
 public sealed class Layout {
-    public Layout(){comboMs=40;diveMs=120;}
+    public const int MaxDiveMs=500;
+    public Layout(){comboMs=40;diveMs=120;wheelMode="hold";wheelMs=180;mapHoldMs=1000;}
+    public int mapHoldMs{get;set;}
+    public string wheelMode{get;set;}
+    public int wheelMs{get;set;}
     public List<Manager.Route> routes{get;set;}
+    public bool diveTrace{get;set;}
+    public bool comboTrace{get;set;}
     public bool diveGrace{get;set;}
     public int diveMs{get;set;}
     public bool comboBuffer{get;set;}
@@ -56,7 +62,7 @@ public sealed partial class Manager : Window {
         Layout v;
         try{v=json.Deserialize<Layout>(s);}
         catch(Exception){throw new IOException(T("invalid"));}
-        if(v==null||v.diveMs<30||v.diveMs>250||v.diveMs%10!=0||v.comboMs<10||v.comboMs>100||v.comboMs%5!=0||!ValidRoutes(v.routes)||!ValidTurns(v.turns)||!ValidExtras(v)||v.style<0||v.style>=labels.Length||v.bindings==null||v.bindings.Count!=14||
+        if(v==null||!WheelModes.Contains(v.wheelMode)||v.mapHoldMs<500||v.mapHoldMs>1500||v.mapHoldMs%50!=0||v.wheelMs<100||v.wheelMs>500||v.wheelMs%10!=0||v.diveMs<30||v.diveMs>Layout.MaxDiveMs||v.diveMs%10!=0||v.comboMs<10||v.comboMs>100||v.comboMs%5!=0||!ValidRoutes(v.routes)||!ValidTurns(v.turns)||!ValidExtras(v)||v.style<0||v.style>=labels.Length||v.bindings==null||v.bindings.Count!=14||
            !key.All(k=>v.bindings.ContainsKey(k)&&v.bindings.ContainsValue(k))||
            !json.Deserialize<Dictionary<string,object>>(s).ContainsKey("enabled"))
             throw new IOException(T("invalid"));
@@ -70,6 +76,11 @@ public sealed partial class Manager : Window {
         try {
             layout.edition=EditionName;
             var serialized=json.Serialize(layout);
+            // Diagnostic opt-in is local. Never activate it via a shared preset.
+            if(revision==null&&(layout.diveTrace||layout.comboTrace||layout.learnTurns)){
+                var copy=json.Deserialize<Layout>(serialized);
+                copy.diveTrace=copy.comboTrace=copy.learnTurns=false;serialized=json.Serialize(copy);
+            }
             // Only the active game configuration can request a live update.
             if(revision!=null)serialized="{\"revision\":\""+revision+"\","+serialized.Substring(1);
             File.WriteAllText(temp,serialized,new UTF8Encoding(false));Read(temp);
@@ -87,6 +98,10 @@ public sealed partial class Manager : Window {
         public int? routeCount{get;set;}
         public int[] routeMissing{get;set;}
         public int? comboMs{get;set;}
+        public string wheelMode{get;set;}
+        public int? wheelMs{get;set;}
+        public bool diveTrace{get;set;}
+        public bool comboTrace{get;set;}
         public int? diveMs{get;set;}
         public string bufferError{get;set;}
         public string rejectedRevision{get;set;}
@@ -98,7 +113,7 @@ public sealed partial class Manager : Window {
             using(var reader=new StreamReader(stream,Encoding.UTF8))return json.Deserialize<Receipt>(reader.ReadToEnd());
         }catch(Exception){return null;} // May be between writes. Try again on the next tick.
     }
-    static string LiveResult(string path,string game,string revision,int expectMs=0,int expectDive=0,int expectRoutes=0){
+    static string LiveResult(string path,string game,string revision,int expectMs=0,int expectDive=0,int expectRoutes=0,string expectWheel="hold",int expectHold=180,bool expectTrace=false,bool expectComboTrace=false){
         var pad=ReceiptAt(Path.ChangeExtension(path,"status.json"));
         if(pad==null||pad.edition!=game)return null;
         if(pad.rejectedRevision==revision)return "hotFailed";
@@ -109,6 +124,7 @@ public sealed partial class Manager : Window {
         if(turn==null||turn.edition!=game||turn.revision!=revision)return null;
         if(turn.state=="error")return "hotTurns";
         if(turn.state!=(pad.state=="off"?"off":"active"))return null;
+        if(pad.comboTrace!=expectComboTrace||pad.diveTrace!=expectTrace||(pad.wheelMode??"hold")!=expectWheel||(SharesWheelKey(expectWheel)&&pad.wheelMs!=expectHold))return "hotBuffer";
         if(!String.IsNullOrEmpty(pad.bufferError)||(pad.comboMs??0)!=expectMs||(pad.diveMs??0)!=expectDive)return "hotBuffer";
         if((pad.routeCount??0)!=expectRoutes||pad.routeMissing!=null&&pad.routeMissing.Length>0)return "mapFailed";
         return pad.state=="check_icons"?"hotIcons":"hotOK";
@@ -125,7 +141,7 @@ public sealed partial class Manager : Window {
         watching=new System.Windows.Threading.DispatcherTimer{Interval=TimeSpan.FromMilliseconds(420)};
         watching.Tick+=(o,e)=>{
             if(dirty||currentNote!=note||path!=file||game!=EditionName){StopWatching();return;}
-            var result=LiveResult(path,game,revision,expectMs,expectDive,ActiveRoutes(data));
+            var result=LiveResult(path,game,revision,expectMs,expectDive,ActiveRoutes(data),data.enabled?data.wheelMode:"hold",WheelThreshold(data),data.enabled&&data.diveTrace,data.enabled&&data.comboTrace);
             if(result==null&&elapsed.Elapsed.TotalSeconds<60)return;
             StopWatching();
             currentNote=()=>T(result??"hotTimeout");
@@ -168,6 +184,7 @@ public sealed partial class Manager : Window {
     readonly bool?[] matches=new bool?[2];
     void UpdateView(string id,bool edit=true){UpdateView(()=>T(id),edit);}
     void UpdateView(Func<string> note,bool edit=true){
+        ClearPeerOffer();
         locked=true;
         try {
             DeviceCaption();
@@ -195,7 +212,7 @@ public sealed partial class Manager : Window {
         Layout next=Preset(wheel);
         if(weapon<0){
             next.weapons=data.weapons;next.enabled=data.enabled;
-            next.comboBuffer=data.comboBuffer;next.comboMs=data.comboMs;next.diveGrace=data.diveGrace;next.diveMs=data.diveMs;
+            next.comboBuffer=data.comboBuffer;next.comboMs=data.comboMs;next.diveTrace=data.diveTrace;next.comboTrace=data.comboTrace;next.diveGrace=data.diveGrace;next.diveMs=data.diveMs;next.wheelMs=data.wheelMs;next.mapHoldMs=data.mapHoldMs;
             next.routes=data.routes;next.turns=data.turns;next.learnTurns=data.learnTurns;
             if(next.weapons!=null&&next.weapons.Count>0){next.schema=2;next.actions=new Dictionary<string,string>();}
             data=next;data.style=s;
@@ -208,6 +225,8 @@ public sealed partial class Manager : Window {
         if(!ApproveChanges())return;
         if(!sandbox&&!IsGame(root,edition)&&!SamePath(root,OfflineDir(edition)))throw new IOException(T("missingGame"));
         installState=InspectGame(root,edition);
+        if(data.enabled&&(data.wheelMode!="hold"||data.diveTrace||data.comboTrace)&&(installState=="otherScripts"||installState=="partialScripts"))
+            throw new IOException(T(installState)+" · "+T("gameManage")+" → "+T("updateLua"));
         var revision=Save(file,data);dirty=false;StopWatching();if(animate)light.Track(apply,true);
         bool live=Linked()&&!sandbox&&RunningEdition()==edition;
         UpdateView(!Linked()?"offline":live?"hotPending":"saved",false);
@@ -350,7 +369,7 @@ public sealed partial class Manager : Window {
             if(args.Length==2&&args[0]=="--proof"){
                 string dir=Path.GetFullPath(args[1]);Directory.CreateDirectory(dir);
                 var wpf=new Manager(dir);
-                wpf.languages.SelectedIndex=1;wpf.ChangeEdition(0);wpf.Choose("CREATE");wpf.UpdateView("tip",false);
+                wpf.languages.SelectedIndex=1;wpf.ChangeEdition(0);wpf.UseSlot(1);wpf.UpdateView("tip",false);
                 foreach(int pct in new[]{100,125,150,200}){
                     wpf.RenderTest(dir,"dpi"+pct,pct/100.0);
                     wpf.SwitchHome(true,false);wpf.RenderTest(dir,"front"+pct,pct/100.0);wpf.SwitchHome(false,false);

@@ -323,12 +323,11 @@ public sealed partial class Manager {
                     box.SelectionChanged+=(o,e)=>{
                         if(locked||box.SelectedIndex<0||!box.IsDescendantOf(inspected))return;
                         var code=opts[box.SelectedIndex];
-                        Assign(data,i,code,weapon);
+                        if(code==ViewBinding(i,Effective(data,i,weapon)))return;
                         fixedChoice=true;focusMask=BitOf(code=="BOTH"?"CREATE":routeKeys.Contains(code)?code:keys[0]);
-                        UpdateView("changed");
+                        RebindOne(i,code);
                     };
-                    var name=Caption(NameOf(i),"Rim",16);name.ToolTip=Tip(NameOf(i)+"  ·  "+KeyLabel(native[i]));
-                    line.Children.Add(name);list.Children.Add(line);
+                    line.Children.Add(ActionWithOriginal(i));list.Children.Add(line);
                 }
                 if(ids.Length==0)list.Children.Add(Caption("—","Rim"));
             }

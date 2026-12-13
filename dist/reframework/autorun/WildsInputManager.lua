@@ -1,7 +1,7 @@
 -- Wilds Input Manager | REFramework Lua 5.4
 -- All changes are transient, on the game's update thread. Never edit UI / keyboard tables.
 local file="WildsInputManager"
-local status={state="waiting",version="0.17.0",comboMs=0,diveMs=0}
+local status={state="waiting",version="0.20.0",comboMs=0,diveMs=0}
 local function report(s,note)
     status.state=s
     status.note=note or ""
@@ -87,9 +87,17 @@ local function parse(c)
     end
     assert((c.schema==1 or c.schema==2) and type(c.enabled)=="boolean" and type(c.share)=="boolean","invalid config")
     assert(c.comboBuffer==nil or type(c.comboBuffer)=="boolean","invalid buffer flag")
+    assert(c.comboTrace==nil or type(c.comboTrace)=="boolean","invalid attack log flag")
+    assert(c.diveTrace==nil or type(c.diveTrace)=="boolean","invalid dive test flag")
     assert(c.diveGrace==nil or type(c.diveGrace)=="boolean","invalid dive flag")
+    if c.wheelMode==nil then c.wheelMode="hold" end
+    if c.wheelMs==nil then c.wheelMs=180 end
+    if c.mapHoldMs==nil then c.mapHoldMs=1000 end
+    assert(type(c.mapHoldMs)=="number" and c.mapHoldMs>=500 and c.mapHoldMs<=1500 and c.mapHoldMs%50==0,"invalid map hold time")
+    assert(c.wheelMode=="hold" or c.wheelMode=="toggle" or c.wheelMode=="split" or c.wheelMode=="tapWheel","invalid wheel mode")
+    assert(type(c.wheelMs)=="number" and c.wheelMs>=100 and c.wheelMs<=500 and c.wheelMs%10==0,"invalid wheel threshold")
     if c.diveMs==nil then c.diveMs=120 end
-    assert(type(c.diveMs)=="number" and c.diveMs>=30 and c.diveMs<=250 and c.diveMs%10==0,"invalid dive window")
+    assert(type(c.diveMs)=="number" and c.diveMs>=30 and c.diveMs<=500 and c.diveMs%10==0,"invalid dive window")
     if c.comboMs==nil then c.comboMs=40 end
     assert(type(c.comboMs)=="number" and c.comboMs>=10 and c.comboMs<=100 and c.comboMs%5==0,"invalid extra delay")
     validRoutes(c)
@@ -426,9 +434,10 @@ end
 -- Hold one virtual pad edge until the other normal attack arrives, the
 -- button is released, or the window expires. Only the local pad's *copy*
 -- is changed, and only inside the native merge call. No action cancellation.
-local installed,pending,sprint=false,nil,nil
+local installed,pending,sprint,radial=false,nil,nil,nil
 local function bufferFailure(err)
     pending,sprint=nil,nil
+    radial,status.wheelMode,status.wheelMs=nil,"hold",0
     status.comboMs,status.diveMs=0,0
     status.bufferError=tostring(err)
     report(status.state,status.note)
@@ -468,49 +477,294 @@ local function override(s,k,state,analog)
     for name in pairs(saved) do k:set_field(name,fields[name]) end
     assert(k:call("get_On")==on and k:call("get_OnTrigger")==trigger,"cannot stage pad input")
 end
--- Continue only an existing physical sprint. No new press, no changes
--- to dodge, movement, stamina, target checks or the camera. The game
--- decides whether a backwards sprint qualifies for the emergency evade.
-local function carrySprint(c,h,v,keys,ids,storage,q)
-    local dash,dodge=ids.DASH,ids.DODGE
-    if not keys or keys:get_size()<=math.max(dash,dodge,ids.ITEM_SLIDER_OPEN) then return end
-    local k,e=keys[dash],keys[dodge]
-    if not k or not e or k._IsSealed or e._IsSealed or keys[ids.ITEM_SLIDER_OPEN]:call("get_On") then return end
-    local held=k:call("get_On")
-    if not held and not q then return end
-    if h:call("get_IsPorterRiding") then return end
-    local mgr=sdk.get_managed_singleton("app.GameInputManager")
-    if not mgr or mgr:call("get_DeviceStyle")==1 then return end
-    local p=mgr:call("get_PlayerInput")
-    local merged=c:call("get_MergedVirtualInput")
-    if not p or p._SealAll or p==v or not p._Keys or p._Keys:get_size()<=dash or
-       not merged or merged._SealAll or merged==v or not merged._Keys or merged._Keys:get_size()<=dash then return end
-    local raw=p._Keys[dash]
-    if not raw or raw._IsSealed or raw==k or merged._Keys[dash]==k then return end
-    local now,wp=os.clock(),h:call("get_WeaponType")
-    if q and (q.wp~=wp or q.revision~=cfg.revision or frame-q.frame>2 or now-q.last>.15 or now<q.last) then q=nil end
-    if held then
-        if raw:call("get_On") and not e:call("get_On") then
-            sprint={wp=wp,revision=cfg.revision,last=now,frame=frame,analog=k:get_field("_AnalogValue")}
+-- A slide starts only after a real, unsealed pad hold. Releases on the
+-- two input layers may arrive on different ticks. Keep no managed references.
+local commandInstalled,diveDirty,nextDiveReport=false,false,0
+-- Optional local A/B recorder. Never retain managed input objects or replay
+-- observations. A configuration refresh ends a sample, not the comparison.
+local trace={rows={},seq=0,dirty=false,nextWrite=0}
+local function traceOn()
+    return status.diveTrace and cfg and cfg.enabled and cfg.diveTrace and st and st.done
+        and not previous and not halt and not status.bufferError
+end
+local function traceGuard(fn,...)
+    local ok,err=pcall(fn,...)
+    if not ok then
+        status.diveTrace=false
+        status.traceError=tostring(err):sub(1,160)
+        trace.dirty=true
+    end
+end
+local function enumValues(name,reverse)
+    local values={}
+    local t=sdk.find_type_definition(name)
+    if t then
+        for _,field in ipairs(t:get_fields()) do
+            if field:is_literal() then
+                local id,key=field:get_data(nil),field:get_name()
+                if reverse then values[id]=key else values[key]=id end
+            end
         end
+    end
+    return values
+end
+local function traceRow(event)
+    local now=os.clock()
+    trace.seq=trace.seq+1
+    local r={seq=trace.seq,event=event,frame=frame,ms=math.floor(now*1000+.5),
+        revision=cfg.revision,graceMs=status.diveMs,profile=status.profile}
+    local rows=trace.rows
+    if #rows>=96 then table.remove(rows,1) end
+    rows[#rows+1]=r
+    trace.dirty=true
+    return r
+end
+local function traceAction(h,r)
+    for _,key in ipairs({"DASH","RUN","DODGE"}) do
+        local id=trace.attrs[key]
+        if id then
+            local ok,v=pcall(h.call,h,"isActionAttrCurrentAction(app.HunterDef.ACTION_ATTR)",id)
+            if ok and type(v)=="boolean" then r[key]=v end
+        end
+    end
+    local base=h:call("get_BaseActionController")
+    local action=base and base:call("get_CurrentAction")
+    if not action then return end
+    r.action=action:get_type_definition():get_full_name()
+    local ok,id=pcall(action.call,action,"get_ActionGuideID")
+    if ok and type(id)=="number" then r.guideId=id end
+end
+local function masterHunter()
+    local pm=sdk.get_managed_singleton("app.PlayerManager")
+    local player=pm and pm:call("getMasterPlayer")
+    return player and player:call("get_Character")
+end
+local function nativeDodge(args)
+    local h=sdk.to_managed_object(args[2])
+    if not h or h~=masterHunter() then return end
+    local id=sdk.to_int64(args[3]) & 0xffffffff
+    local r=traceRow("nativeDodge")
+    r.typeId=id
+    r.type=trace.types[id] or trace.types[id-0x100000000] or "unknown"
+    if trace.evade and r.ms-trace.evade<=1000 then r.afterEvadeMs=r.ms-trace.evade end
+    pcall(traceAction,h,r)
+end
+local function setupTrace()
+    trace.attrs=enumValues("app.HunterDef.ACTION_ATTR",false)
+    trace.types=enumValues("app.HunterDef.DODGE_TYPE",true)
+    if not trace.native then
+        local t=sdk.find_type_definition("app.HunterCharacter")
+        local m=t and t:get_method("beginDodgeNoHit")
+        local types=m and m:get_param_types()
+        if types and types[1] and types[1]:get_full_name()=="app.HunterDef.DODGE_TYPE" then
+            sdk.hook(m,function(args)
+                if traceOn() then traceGuard(nativeDodge,args) end
+            end,function(ret)return ret end)
+            trace.native=true
+        end
+    end
+end
+local function resetTraceSample()
+    trace.down,trace.release,trace.evade,trace.nextSample,trace.last,trace.current,trace.wp=nil,nil,nil,nil,nil,nil,nil
+end
+local function configureTrace()
+    resetTraceSample()
+    status.traceError=nil
+    status.diveTrace=cfg.enabled and cfg.diveTrace==true and not status.bufferError
+    if status.diveTrace then
+        trace.attrs,trace.types={},{}
+        -- Optional native signals may differ across game versions.
+        local ok=pcall(setupTrace)
+        local r=traceRow("settings")
+        r.nativeAvailable=ok and trace.native==true
+        r.attrsAvailable=trace.attrs.DASH~=nil
+        r.dash=status.actions.DASH and status.actions.DASH.physical
+        r.evade=status.actions.DODGE and status.actions.DODGE.physical
+    end
+end
+local function flushTrace()
+    if not trace.dirty or (#trace.rows==1 and not status.traceError) then return end
+    local ok,result=pcall(json.dump_file,file..".dive.json",{edition=status.edition,version=status.version,
+        error=status.traceError,rows=trace.rows})
+    if ok and result~=false then trace.dirty=false end
+    trace.nextWrite=os.clock()+.5
+end
+local function traceKeys(input)
+    local ids=st.pad
+    local k=input and input._Keys
+    if k and k:get_size()>math.max(ids.DASH,ids.DODGE) then return k[ids.DASH],k[ids.DODGE] end
+end
+local function traceInput(h,v)
+    trace.current=nil
+    local mgr=sdk.get_managed_singleton("app.GameInputManager")
+    local p=mgr and mgr:call("get_PlayerInput")
+    if not p or p._SealAll or mgr:call("get_DeviceStyle")==1 then resetTraceSample();return end
+    local raw,button=traceKeys(p)
+    local k,e=traceKeys(v)
+    if not raw or not button or not k or not e then resetTraceSample();return end
+    local now=os.clock()
+    local wp=h:call("get_WeaponType")
+    if trace.last and (now-trace.last>.15 or now<trace.last or wp~=trace.wp) then resetTraceSample() end
+    trace.last,trace.wp=now,wp
+    local ms=math.floor(now*1000+.5)
+    local down=raw:call("get_On")
+    local dodge=button:call("get_OnTrigger") or e:call("get_OnTrigger")
+    local event
+    if down and not trace.down then
+        trace.release=nil
+        event="dash"
+    elseif not down and trace.down then
+        trace.release=ms
+        event="release"
+    elseif not down and k:call("get_OnTrigger") then
+        event="virtualOnly"
+    end
+    trace.down=down
+    if dodge then
+        event="evade"
+        trace.evade,trace.nextSample=ms,1
+    elseif trace.nextSample and ms-trace.evade>=({50,150,350,600})[trace.nextSample] then
+        event=event or "follow"
+        trace.nextSample=trace.nextSample<4 and trace.nextSample+1 or nil
+    end
+    if not event then return end
+    local r=traceRow(event)
+    trace.current=r
+    if trace.release and ms-trace.release<=1500 then r.afterReleaseMs=ms-trace.release end
+    if trace.evade and ms-trace.evade<=1000 then r.afterEvadeMs=ms-trace.evade end
+    r.rawDash,r.virtualDash=down,k:call("get_On")
+    r.rawEvade,r.virtualEvade=button:call("get_OnTrigger"),e:call("get_OnTrigger")
+    r.sealed=raw._IsSealed or button._IsSealed or k._IsSealed or e._IsSealed or false
+    r.drawn,r.riding=h:call("get_IsWeaponOn"),h:call("get_IsPorterRiding")
+    r.wp=wp
+    r.wheel=v._Keys[st.pad.ITEM_SLIDER_OPEN]:call("get_On")
+    r.toggle=v._Keys[st.pad.DASH_TOGGLE]:call("get_OnTrigger")
+    pcall(traceAction,h,r)
+end
+local function traceStaged(keys)
+    if not trace.current then return end
+    local r=trace.current
+    r.mergeDash=keys[st.pad.DASH]:call("get_On")
+    r.extended=sprint~=nil and sprint.staged==true
+end
+local function traceCommand(args)
+    local r=trace.current
+    if not r or r.frame~=frame or r.commandSeen then return end
+    local c=sdk.to_managed_object(args[2])
+    if not c or c._IsPcOnly or c:call("get_Character")~=masterHunter() then return end
+    local m=c:call("get_MergedVirtualInput")
+    local k,e=traceKeys(m)
+    local v=traceKeys(c:call("get_VirtualInput"))
+    r.commandSeen=true
+    if m and not m._SealAll and k and e and v then
+        r.commandDash,r.commandEvade=k:call("get_On"),e:call("get_OnTrigger")
+        r.commandVirtual=v:call("get_On")
+        r.commandSealed=k._IsSealed or e._IsSealed or false
+        local lag=m._LaggedKeys
+        local i=st.pad.DASH
+        if lag and lag:get_size()>i and lag[i] then
+            local ok,on=pcall(lag[i].call,lag[i],"get_On")
+            if ok then r.lagDash=on end
+        end
+    end
+end
+local function sprintKeys(c,h,v,keys,ids)
+    local dash,dodge,wheel=ids.DASH,ids.DODGE,ids.ITEM_SLIDER_OPEN
+    local limit=math.max(dash,dodge,wheel)
+    if not keys or keys:get_size()<=limit or h:call("get_IsPorterRiding") then return nil,"riding-or-short-input" end
+    local mgr=sdk.get_managed_singleton("app.GameInputManager")
+    if not mgr or mgr:call("get_DeviceStyle")==1 then return nil,"non-pad" end
+    local p=mgr:call("get_PlayerInput")
+    local m=c:call("get_MergedVirtualInput")
+    if not p or p._SealAll or p==v or not m or m._SealAll or m==v or m==p then return nil,"sealed-or-shared-input" end
+    local raw,merged=p._Keys,m._Keys
+    if not raw or not merged or raw:get_size()<=limit or merged:get_size()<=limit then return nil,"missing-keys" end
+    local k,r,b=keys[dash],raw[dash],merged[dash]
+    if not k or not r or not b or k==r or b==k or b==r or k._IsSealed or r._IsSealed or b._IsSealed then return nil,"dash-unavailable" end
+    if not keys[dodge] or keys[dodge]._IsSealed or not raw[dodge] or raw[dodge]._IsSealed or
+       not keys[wheel] or not raw[wheel] or keys[wheel]:call("get_On") or raw[wheel]:call("get_On") then return nil,"evade-or-wheel-blocked" end
+    return k,r,b,merged
+end
+local sprintCancel={"ATTACK_00","ATTACK_01","ATTACK_SP","WEAPON_ON","ITEM","DASH_TOGGLE"}
+local function carrySprint(c,h,v,keys,ids,storage,q)
+    if not q and (not keys or keys:get_size()<=ids.DASH or not keys[ids.DASH] or not keys[ids.DASH]:call("get_On")) then return "no-confirmed-hold" end
+    local k,raw=sprintKeys(c,h,v,keys,ids)
+    if not k then return raw end
+    local now,wp=os.clock(),h:call("get_WeaponType")
+    if type(wp)~="number" or wp<0 or wp>=14 then return end
+    if q and (q.wp~=wp or q.revision~=cfg.revision or frame-q.frame>2 or now-q.last>.15 or now<q.last) then q=nil end
+    local held,physical=k:call("get_On"),raw:call("get_On")
+    if held and physical then
+        -- A dodge can overlap the last few frames of a real hold.
+        sprint={wp=wp,revision=cfg.revision,last=now,frame=frame,analog=k:get_field("_AnalogValue")}
         return
     end
-    if not q or raw:call("get_On") or k:call("get_OnTrigger") then return end
+    if not q or k:call("get_OnTrigger") or raw:call("get_OnTrigger") then return "unconfirmed-or-repressed" end
     if not q.start then
-        if not k:get_field("_OffTrigger") or not raw:get_field("_OffTrigger") then return end
+        -- Either release edge or both samples going low after a confirmed hold.
+        if (held or physical) and not (k:get_field("_OffTrigger") or raw:get_field("_OffTrigger")) then return end
         q.start=now
+        status.dive.windows=status.dive.windows+1
+        diveDirty=true
     end
-    -- A real dodge consumes the window. Forward a single delayed release
-    -- on the next valid merge, or at timeout if no dodge was pressed.
-    local stop=q.consumed or (now-q.start)*1000+1e-6>=status.diveMs
-    for _,name in ipairs({"ATTACK_00","ATTACK_01","ATTACK_SP","WEAPON_ON","ITEM","DASH_TOGGLE"}) do
+    local elapsed=(now-q.start)*1000
+    local stop=elapsed+1e-6>=status.diveMs and "expired" or nil
+    for _,name in ipairs(sprintCancel) do
         local id=ids[name]
-        if id and id<keys:get_size() and keys[id] and keys[id]:call("get_OnTrigger") then stop=true;break end
+        if id and id<keys:get_size() and keys[id] and keys[id]:call("get_OnTrigger") then stop=name;break end
     end
-    if stop then override(storage,k,"release",0);return end
+    if stop then
+        if not held and not physical and q.staged then override(storage,k,"release",0) end
+        return stop
+    end
+    -- Evade does not consume the window: the game can evaluate it later.
     override(storage,k,"hold",q.analog)
-    q.last,q.frame,q.consumed=now,frame,e:call("get_OnTrigger")
+    q.last,q.frame,q.staged=now,frame,true
     sprint=q
+    if keys[ids.DODGE]:call("get_OnTrigger") then
+        status.dive.evades=status.dive.evades+1
+        status.dive.lastEvadeMs=math.floor(elapsed+.5)
+        diveDirty=true
+    end
+end
+-- The virtual input is restored as soon as mergeAndUpdateInput returns.
+-- Cover the subsequent local command evaluation too. Never write to raw
+-- input or synthesize a press, and restore every field on return.
+local function commandSprint(args,storage,q)
+    local c=sdk.to_managed_object(args[2])
+    if not c or c._IsPcOnly then return end
+    local pm=sdk.get_managed_singleton("app.PlayerManager")
+    local master=pm and pm:call("getMasterPlayer")
+    local h=master and master:call("get_Character")
+    if not h or c:call("get_Character")~=h or h:call("get_IsWeaponOn") or h:call("get_WeaponType")~=q.wp then return end
+    local v=c:call("get_VirtualInput")
+    if not v or v._SealAll then return end
+    local k,raw,b,merged=sprintKeys(c,h,v,v._Keys,st.pad)
+    if not k or raw:call("get_On") or raw:call("get_OnTrigger") or k:call("get_OnTrigger") or
+        not merged[st.pad.ITEM_SLIDER_OPEN] or merged[st.pad.ITEM_SLIDER_OPEN]:call("get_On") then return end
+    local d=status.dive
+    if not k:call("get_On") then override(storage,k,"hold",q.analog) end
+    if not b:call("get_On") then
+        override(storage,b,"hold",q.analog)
+        d.repaired=d.repaired+1
+    end
+    d.commands=d.commands+1
+    local e=merged[st.pad.DODGE]
+    if e and e:call("get_OnTrigger") then d.commandEvades=d.commandEvades+1 end
+    diveDirty=true
+end
+local function beforeCommand(args)
+    local q=sprint
+    if not q or not q.staged or q.frame~=frame or not st or not st.done or halt or previous or
+       not cfg or not cfg.enabled or cfg.revision~=q.revision or status.bufferError then return end
+    local now=os.clock()
+    if now<q.last or now-q.last>.15 or (now-q.start)*1000>=status.diveMs then return end
+    local s=thread.get_hook_storage()
+    local ok,err=pcall(commandSprint,args,s,q)
+    if not ok then
+        local restored,why=pcall(restoreEdge,s)
+        bufferFailure(restored and err or why)
+    end
 end
 -- Build once per layout / weapon table rebuild. The input is a snapshot
 -- of physical sources, so a simulated output can never trigger another rule.
@@ -635,22 +889,500 @@ local function routeEdge(c,h,v,s,keys,ids)
     return true
 end
 
+-- Only stage the two player actions on the virtual copy for this merge.
+-- Keep frame state scalar. Never retain the game's key objects between calls.
+local function wheelEdge(c,h,v,keys,ids,s)
+    local q=radial
+    radial=nil
+    local wi,mi=ids.ITEM_SLIDER_OPEN,ids.MAP_CHANGE
+    local limit=math.max(wi,mi)
+    if not keys or keys:get_size()<=limit then return end
+    local w,a=keys[wi],keys[mi]
+    if not w or not a or w==a then return end
+    if not q and not w:call("get_On") and not w:call("get_OnTrigger") and not w._OffTrigger then return end
+    local mgr=sdk.get_managed_singleton("app.GameInputManager")
+    if not mgr or mgr:call("get_DeviceStyle")==1 then return end
+    local p,m=mgr:call("get_PlayerInput"),c:call("get_MergedVirtualInput")
+    if not p or not m or p==v or m==v or m==p or p._SealAll or m._SealAll then return end
+    local raw,merged=p._Keys,m._Keys
+    if not raw or not merged or raw:get_size()<=limit or merged:get_size()<=limit then return end
+    local tapWheel=status.wheelMode=="tapWheel"
+    local split=tapWheel or status.wheelMode=="split"
+    local physical=status.actions.ITEM_SLIDER_OPEN.physical
+    local map=status.actions.MAP_CHANGE and status.actions.MAP_CHANGE.physical or "BOTH"
+    local shared=map==physical or (map=="BOTH" and (physical=="CREATE" or physical=="TOUCH"))
+    local function usable(id)
+        local k,r,b=keys[id],raw[id],merged[id]
+        return r and b and r~=k and b~=k and b~=r and not k._IsSealed and not r._IsSealed and not b._IsSealed
+    end
+    if not usable(wi) then return end
+    -- A disabled map action must not prevent a long hold or start a tap.
+    -- Give a separate physical map button priority over synthetic map edges.
+    local mapReady=split and usable(mi) and (shared or (not a:call("get_On") and not a._OffTrigger))
+    local now,wp,ride=os.clock(),h:call("get_WeaponType"),h:call("get_IsPorterRiding")
+    if type(wp)~="number" or wp<0 or wp>=14 then return end
+    if q and (wp~=q.wp or ride~=q.ride or frame-q.frame>2 or now<q.last or now-q.last>.15) then q=nil end
+    local down=raw[wi]:call("get_On")
+    local fresh=down and w:call("get_OnTrigger") and raw[wi]:call("get_OnTrigger")
+    local function stage(state,button,action)
+        if state then
+            q.state,q.frame,q.last,q.down=state,frame,now,down
+            radial=q
+        end
+        override(s,w,button,1)
+        if mapReady and (action or shared) then override(s,a,action or "wait",1) end
+        return true
+    end
+    if q and q.state=="mapUp" then
+        if not fresh then return stage(nil,"wait","release") end
+        q=nil
+    end
+    if not q then
+        if not fresh then return stage(nil,"wait") end
+        q={start=now,wp=wp,ride=ride}
+        if not split then return stage("open","press") end
+        return stage("delay","wait")
+    end
+    if tapWheel then
+        -- Decide on release, so a hold for the map never flashes the wheel.
+        -- A second press closes the wheel before timing a possible map hold.
+        if q.state=="open" then
+            if not fresh then return stage("open","hold") end
+            q.start=now
+            return stage("closing","release")
+        end
+        if (now-q.start)*1000+1e-6>=status.wheelMs then
+            if not mapReady then return stage(nil,"wait") end
+            return stage("mapUp","wait","press")
+        end
+        if down then return stage(q.state,"wait") end
+        if q.state=="closing" then return stage(nil,"wait") end
+        return stage("open","press")
+    end
+    if not split then
+        if q.state=="closing" then return stage(down and "closing" or nil,"wait") end
+        if fresh and not q.down then return stage("closing","release") end
+        return stage("open","hold")
+    end
+    if q.state=="delay" then
+        if (now-q.start)*1000+1e-6>=status.wheelMs then return stage("open","press") end
+        if down then return stage("delay","wait") end
+        if not mapReady then return stage(nil,"wait") end
+        return stage("mapUp","wait","press")
+    end
+    if not down then return stage(nil,"release") end
+    return stage("open","hold")
+end
+-- Optional attack-pair recorder. Each sample starts on an observed raw pad
+-- edge, never on a buffered or mapped output. All saved state is scalar data.
+local pairsLog={rows={},guards={},seq=0,nextWrite=0}
+local function finishPair(why)
+    local r=pairsLog.trial
+    if r then
+        r.ended=why
+        pairsLog.dirty=true
+    end
+    pairsLog.trial,pairsLog.step=nil,nil
+    if why~="complete" and why~="nextInput" and why~="sheathed" then pairsLog.guard,pairsLog.guardStep=nil,nil end
+end
+local function guardPair(fn,...)
+    local ok,err=pcall(fn,...)
+    if not ok then
+        finishPair("error")
+        status.comboTrace=false
+        status.comboTraceError=tostring(err):sub(1,160)
+        pairsLog.dirty=true
+    end
+end
+local function flushPairs()
+    if not pairsLog.dirty then return end
+    pairsLog.nextWrite=os.clock()+.7
+    local ok,result=pcall(json.dump_file,file..".combo.json",{edition=status.edition,version=status.version,
+        error=status.comboTraceError,rows=pairsLog.rows,guideError=pairsLog.guideError,guideKeys=pairsLog.guardKeys,guides=pairsLog.guards})
+    if ok and result~=false then pairsLog.dirty=false end
+end
+local function pairState(input)
+    local keys=input and input._Keys
+    local a,b=st.pad.ATTACK_00,st.pad.ATTACK_01
+    if not keys or input._SealAll or keys:get_size()<=math.max(a,b) then return end
+    local function bit(k)
+        if not k or k._IsSealed then return "?" end
+        return k:call("get_OnTrigger") and "T" or k:call("get_On") and "H" or k._OffTrigger and "R" or "."
+    end
+    return bit(keys[a])..bit(keys[b])
+end
+local function pairAction(h,r,dt)
+    local base=h:call("get_BaseActionController")
+    local act=base and base:call("get_CurrentAction")
+    if not act then return end
+    local name=act:get_type_definition():get_full_name()
+    local prior=r.actions[#r.actions]
+    if not name or (prior and prior.name==name) or #r.actions>=12 then return end
+    local row={at=dt,name=name}
+    local ok,id=pcall(act.call,act,"get_ActionGuideID")
+    if ok and type(id)=="number" then row.guideId=id end
+    r.actions[#r.actions+1]=row
+    pairsLog.dirty=true
+end
+-- Ascendance: observe training follow-ups on every weapon. A guide
+-- legend and the command accepted by the game can differ.
+-- No replacement of input, icons, guide parameters or commands here.
+local guardNames={"ATTACK_SP","ATTACK_00","ATTACK_01","ATTACK_SP_B","BOOST_TRIGGER","DASH","BOOST_WEAPON_OFF","BOOST_WEAPON_OFF_DASH","AIM",
+    "BOOST_ONOFF_L","BOOST_ONOFF_R","DASH_TOGGLE","WEAPON_OFF","WEAPON_ON","DODGE","ITEM"}
+local function guardBits(input)
+    local a=input and not input._SealAll and input._Keys
+    if not a then return end
+    local bits={}
+    for i,name in ipairs(guardNames) do
+        local id=st.pad[name]
+        local k=id and id<a:get_size() and a[id]
+        bits[i]=(not k or k._IsSealed) and "?" or k:call("get_OnTrigger") and "T" or k:call("get_On") and "H" or "."
+    end
+    return table.concat(bits)
+end
+local function readGuideEntry(v,msg)
+    local function nums(a)
+        local t={}
+        if a and a.get_size then
+            for j=0,math.min(4,a:get_size()-1) do
+                local n=a[j]
+                if type(n)~="number" then n=n:get_field("value__") end
+                if type(n)=="number" then t[#t+1]=n end
+            end
+        end
+        return t
+    end
+    local x={id=v.ActionGuideID,kind=v.ParamType,pad=nums(v.PadKeys),mode=v.MultiInputType,
+        how=nums(v.PadKeyInputTypes),stick=v.LStickType,rightStick=v.RStickType,
+        extra=v.ExPadKey,extraHow=v.ExPadKeyInputType,masked=v.IsForceMask,isBoost=v.IsBoost,view=v.ViewType}
+    if msg and v.ActionName then
+        local ok,title=pcall(msg.call,msg,nil,v.ActionName)
+        if ok and type(title)=="string" then x.title=title end
+    end
+    return x
+end
+local function guardGuide(g,row)
+    local p=g:call("get_CurrentActionGuideParam")
+    if p and p.WeaponType~=row.wp then row.guideMismatch=true;return end
+    local msg=sdk.find_type_definition("via.gui.message")
+    msg=msg and msg.get_method and msg:get_method("get(System.Guid)")
+    -- Ascendance exposes a separate boost view in addition to regular transitions.
+    -- Its extra pad key and stick conditions matter when comparing two legends.
+    local ok=pcall(function()
+        local v=g:call("get_CurrentActionGuideBoostParam")
+        if v then
+            row.boost=readGuideEntry(v,msg)
+            row.boost.simple=v.IsSimpleControl
+        end
+    end)
+    if not ok then row.boostUnavailable=true end
+    for _,k in ipairs({"IsPlEnableBoost","IsPlEnableBoostAction","IsPlEnableTriggerBoost","IsPlayerAim"}) do
+        local read,value=pcall(g.call,g,"get_"..k)
+        if read and type(value)=="boolean" then row[k]=value end
+    end
+    if not p then return end
+    row.guideId=p.ActionGuideID
+    local list=p.TransitionActionParams
+    if not list or not list.get_size then return end
+    row.transitions={}
+    for j=0,math.min(31,list:get_size()-1) do
+        local v=list[j]
+        if v then row.transitions[#row.transitions+1]=readGuideEntry(v,msg) end
+    end
+end
+local function boostFlags(h,s)
+    if not pairsLog.attr then pairsLog.attr=enumValues("app.HunterDef.CONTINUE_FLAG",false) end
+    local flags={}
+    for _,key in ipairs({"ACTION","TRIGGER","ON","GUARD"}) do
+        local id=pairsLog.attr["BOOST_"..key.."_INPUT_REQUESTED"]
+        if id then
+            local ok,on=pcall(h.call,h,"checkHunterContinueFlag(app.HunterDef.CONTINUE_FLAG)",id)
+            if ok and type(on)=="boolean" then flags[#flags+1]=on and "1" or "0" else flags[#flags+1]="?" end
+        else flags[#flags+1]="?" end
+    end
+    s.requests=table.concat(flags)
+    local handling=h:call("get_WeaponHandling")
+    if handling then
+        local ok,b=pcall(handling.call,handling,"get_IsTriggerBoostSuccess_BaseAct")
+        if ok and type(b)=="boolean" then s.triggerSuccess=b end
+    end
+end
+local function observeGuard(h,input,v,now,wp)
+    local raw=guardBits(input)
+    if not raw then pairsLog.guard=nil;return end
+    local r=pairsLog.guard
+    if r and (wp~=r.wp or now<r.ms or now-r.ms>900 or now-r.last>150 or frame-r.frame>2) then r=nil;pairsLog.guard=nil end
+    local press=raw:find("T")
+    if press then
+        local gm=sdk.get_managed_singleton("app.GUIManager")
+        local found,g=pcall(function()return gm and gm:call("get_ActionGuide") end)
+        if not found or not g or g._IsTrainingArea~=true then pairsLog.guard=nil;return end
+        local rows=pairsLog.guards
+        if #rows>=56 then table.remove(rows,1) end
+        r={wp=wp,drawn=h:call("get_IsWeaponOn"),revision=cfg.revision,ms=now,profile=status.profile,bufferMs=status.comboMs,bindings={},actions={},samples={}}
+        for _,name in ipairs(guardNames) do
+            local a=status.actions[name]
+            r.bindings[name]=a and a.physical or status.unchanged[name]
+        end
+        local ok=pcall(guardGuide,g,r)
+        if not ok then r.guideUnavailable=true end
+        rows[#rows+1]=r
+        pairsLog.guard=r
+        pairsLog.dirty=true
+    end
+    if not r then return end
+    r.last,r.frame=now,frame
+    local dt=now-r.ms
+    pcall(pairAction,h,r,dt)
+    if dt<=350 and #r.samples<32 then
+        pairsLog.guardStep={frame=frame,at=dt,raw=raw,virtual=guardBits(v)}
+        pcall(boostFlags,h,pairsLog.guardStep)
+    end
+end
+local function guardOutput(args)
+    local s,r=pairsLog.guardStep,pairsLog.guard
+    if not s or not r or s.frame~=frame then return end
+    local c=sdk.to_managed_object(args[2])
+    s.sent=guardBits(c:call("get_VirtualInput"))
+    local prev=r.samples[#r.samples]
+    if not prev or prev.raw~=s.raw or prev.sent~=s.sent or prev.requests~=s.requests or prev.triggerSuccess~=s.triggerSuccess or s.at-prev.at>=30 then
+        r.samples[#r.samples+1]=s
+        pairsLog.dirty=true
+    end
+end
+local function guardCommand(args)
+    local s,r=pairsLog.guardStep,pairsLog.guard
+    if not s or not r or s.frame~=frame or s.command then return end
+    local c=sdk.to_managed_object(args[2])
+    if not c or c._IsPcOnly or c:call("get_Character")~=masterHunter() then return end
+    s.command=guardBits(c:call("get_MergedVirtualInput"))
+    local prev=r.samples[#r.samples]
+    if prev~=s and (not prev or prev.command~=s.command) then r.samples[#r.samples+1]=s end
+    pairsLog.dirty=true
+end
+local function observePair(h,v)
+    local mgr=sdk.get_managed_singleton("app.GameInputManager")
+    local wheel=v._Keys and v._Keys:get_size()>st.pad.ITEM_SLIDER_OPEN and v._Keys[st.pad.ITEM_SLIDER_OPEN]
+    if not mgr or mgr:call("get_DeviceStyle")==1
+        or h:call("get_IsPorterRiding") or not wheel or wheel:call("get_On") then
+        return finishPair("context")
+    end
+    local input=mgr:call("get_PlayerInput")
+    local raw=pairState(input)
+    local virtual=pairState(v)
+    if not raw or not virtual or raw:find("?") or virtual:find("?") then return finishPair("sealed") end
+    local now=math.floor(os.clock()*1000+.5)
+    local wp=h:call("get_WeaponType")
+    if status.edition=="Ascendance" and type(wp)=="number" and wp>=0 and wp<14 then
+        pairsLog.guardKeys=guardNames
+        local ok,err=pcall(observeGuard,h,input,v,now,wp)
+        if not ok then
+            pairsLog.guard,pairsLog.guardStep=nil,nil
+            if not pairsLog.guideError then pairsLog.guideError=tostring(err):sub(1,160);pairsLog.dirty=true end
+        end
+    end
+    if not h:call("get_IsWeaponOn") then return finishPair("sheathed") end
+    local r=pairsLog.trial
+    if r and (r.wp~=wp or now<r.lastMs or now-r.lastMs>150 or frame-r.lastFrame>2) then
+        finishPair("interrupted");r=nil
+    end
+    if r then
+        pcall(pairAction,h,r,now-r.ms)
+        if now-r.ms>=850 then finishPair("complete");r=nil end
+    end
+    local press=raw:find("T")
+    if press then
+        if r and not r.gapMs and press~=r.first and raw~="TT" and now-r.ms<=200 then
+            r.gapMs=now-r.ms
+            r.firstStillDown=raw:sub(r.first,r.first)=="H"
+        else
+            if r then finishPair("nextInput") end
+            local rows=pairsLog.rows
+            if #rows>=48 then table.remove(rows,1) end
+            pairsLog.seq=pairsLog.seq+1
+            r={seq=pairsLog.seq,revision=cfg.revision,ms=now,wp=wp,frame=frame,bufferMs=status.comboMs,
+                first=press,gapMs=raw=="TT" and 0 or nil,actions={},samples={},
+                key1=status.actions.ATTACK_00.physical,key2=status.actions.ATTACK_01.physical}
+            rows[#rows+1]=r
+            pairsLog.trial=r
+            pcall(pairAction,h,r,0)
+        end
+        pairsLog.dirty=true
+    end
+    if not r then return end
+    r.lastMs,r.lastFrame=now,frame
+    local dt=now-r.ms
+    local first=raw:sub(r.first,r.first)
+    if not r.releasedMs and (first=="R" or first==".") then r.releasedMs=dt;pairsLog.dirty=true end
+    if dt<=330 then
+        pairsLog.step={at=dt,frame=frame,raw=raw,virtual=virtual}
+    end
+end
+local function pairOutput(args)
+    local s,r=pairsLog.step,pairsLog.trial
+    local c=sdk.to_managed_object(args[2])
+    s.sent=pairState(c:call("get_VirtualInput"))
+    if not s.sent then return end
+    if s.sent:sub(r.first,r.first)=="T" and not r.waitMs then r.waitMs=s.at end
+    if s.sent=="TT" then r.sentTogether=true end
+    local prev=r.samples[#r.samples]
+    if #r.samples<20 and (not prev or s.raw~=prev.raw or s.sent~=prev.sent or s.sent:find("T")
+        or (s.at<=220 and s.at-prev.at>=22)) then
+        r.samples[#r.samples+1]=s
+        pairsLog.dirty=true
+    end
+end
+-- Native lag parameters and worker timers are observations, not proof that a
+-- particular attack used that timer. Never write them, even during A/B tests.
+local function lagSnapshot(k)
+    if not k then return end
+    local lag={}
+    local function read(name)
+        local ok,v=pcall(k.call,k,name)
+        if ok and type(v)=="number" then return v end
+    end
+    local seconds=read("get_LagTime")
+    if seconds then lag.ms=math.floor(seconds*1000+.5) end
+    lag.frames=read("get_LagFrame")
+    lag.rawIndex=read("get_LastRawTriggerIndex")
+    local ok,workers=pcall(k.call,k,"get_LagWorker")
+    if ok and workers then
+        local values={}
+        for i=0,math.min(3,workers:get_size()-1) do
+            local timer=workers[i] and workers[i]._LagTimer
+            if type(timer)=="number" then values[i+1]=timer else values[i+1]=false end
+        end
+        lag.workers=values
+    end
+    return lag
+end
+local function pairCommand(args)
+    local s,r=pairsLog.step,pairsLog.trial
+    if not r or not s or s.frame~=frame or s.command then return end
+    local c=sdk.to_managed_object(args[2])
+    if not c or c._IsPcOnly or c:call("get_Character")~=masterHunter() then return end
+    local m=c:call("get_MergedVirtualInput")
+    s.command=pairState(m)
+    if not s.command then return end
+    s.commandAt=math.floor(os.clock()*1000+.5)-r.ms
+    if s.command:sub(r.first,r.first)=="T" and not r.commandMs then r.commandMs=s.commandAt end
+    if s.command=="TT" then r.commandTogether=true end
+    if r.samples[#r.samples]~=s then
+        if not s.command:find("T") or #r.samples>=20 then return end
+        r.samples[#r.samples+1]=s
+    end
+    pairsLog.dirty=true
+    local lag=m._LaggedKeys
+    if not lag or lag:get_size()<=math.max(st.pad.ATTACK_00,st.pad.ATTACK_01) then return end
+    for i,id in ipairs({st.pad.ATTACK_00,st.pad.ATTACK_01}) do
+        local ok,info=pcall(lagSnapshot,lag[id])
+        if ok then s["lag"..i]=info end
+    end
+end
+-- A first attack can lose its trigger between merge and command evaluation.
+-- Only finish a pair we staged this frame, with both physical inputs still
+-- held and the *other* new edge present in the merged command as well.
+local stagedPair
+local function specialHeld(keys,ids)
+    for _,name in ipairs({"ATTACK_SP","ATTACK_SP_B"}) do
+        local id=ids[name]
+        local k=id and id<keys:get_size() and keys[id]
+        if k and not k._IsSealed and (k:call("get_On") or k:call("get_OnTrigger")) then return true end
+    end
+    return false
+end
+local function confirmPair(args,storage)
+    local q=stagedPair
+    if not q then return end
+    local now=os.clock()
+    if q.frame~=frame or now<q.last or now-q.last>.05 or not st or not st.done or halt or previous or not cfg
+        or not cfg.enabled or status.comboMs<=0 or cfg.revision~=q.revision or status.bufferError then
+        stagedPair=nil;return
+    end
+    local c=sdk.to_managed_object(args[2])
+    if not c or c._IsPcOnly then return end
+    local h=masterHunter()
+    if not h or c:call("get_Character")~=h then return end
+    stagedPair=nil
+    if h:call("get_WeaponType")~=q.wp or not h:call("get_IsWeaponOn") or h:call("get_IsPorterRiding") then return end
+    local mgr=sdk.get_managed_singleton("app.GameInputManager")
+    if not mgr or mgr:call("get_DeviceStyle")==1 then return end
+    local p,v,m=mgr:call("get_PlayerInput"),c:call("get_VirtualInput"),c:call("get_MergedVirtualInput")
+    if not p or not v or not m or p==m or p==v or v==m then return end
+    local ids=st.pad
+    local a,b=q.id,q.other
+    for _,layer in ipairs({p,v,m}) do
+        local keys=layer._Keys
+        if layer._SealAll or not keys or keys:get_size()<=math.max(a,b,ids.ITEM_SLIDER_OPEN) or specialHeld(keys,ids) then return end
+        local wheel=keys[ids.ITEM_SLIDER_OPEN]
+        if not wheel or wheel:call("get_On") or not keys[a] or not keys[b] or keys[a]._IsSealed or keys[b]._IsSealed then return end
+    end
+    local k=m._Keys[a]
+    if k==m._Keys[b] or k==p._Keys[a] or k==p._Keys[b] or k==v._Keys[a] or k==v._Keys[b] then return end
+    if not p._Keys[a]:call("get_On") or not p._Keys[b]:call("get_OnTrigger") or not p._Keys[b]:call("get_On")
+        or not v._Keys[a]:call("get_On") or not m._Keys[b]:call("get_OnTrigger")
+        or k:call("get_OnTrigger") or k._OffTrigger then return end
+    local sample=status.comboTrace and pairsLog.step
+    if sample and sample.frame==frame then sample.beforeRepair=pairState(m) end
+    override(storage,k,"press",q.analog)
+    if sample and sample.frame==frame then sample.repaired=true end
+end
+local function beforePairCommand(args)
+    if not stagedPair then return end
+    local s=thread.get_hook_storage()
+    local ok,err=pcall(confirmPair,args,s)
+    if not ok then
+        stagedPair=nil
+        local restored,why=pcall(restoreEdge,s)
+        bufferFailure(restored and err or why)
+    end
+end
 local function bufferEdge(args,storage)
     local c=sdk.to_managed_object(args[2])
     if not c or c._IsPcOnly then return end
     local pm=sdk.get_managed_singleton("app.PlayerManager")
     local master=pm and pm:call("getMasterPlayer")
     local h=master and master:call("get_Character")
-    if not h or c:call("get_Character")~=h then return end
-    local q,run=pending,sprint
-    pending,sprint=nil,nil
-    local v=c:call("get_VirtualInput")
-    if not v or v._SealAll then held=nil;return end
-    local keys,ids=v._Keys,st.pad
-    if #routes>0 and routeEdge(c,h,v,storage,keys,ids) then return end
-    if status.diveMs>0 and not h:call("get_IsWeaponOn") then
-        return carrySprint(c,h,v,keys,ids,storage,run)
+    if not h then
+        radial=nil
+        if status.comboTrace then finishPair("noHunter") end
+        return
     end
+    if c:call("get_Character")~=h then return end
+    if status.comboTrace then pairsLog.step,pairsLog.guardStep=nil,nil end
+    local q,run=pending,sprint
+    pending,sprint,stagedPair=nil,nil,nil
+    local v=c:call("get_VirtualInput")
+    if not v or v._SealAll then
+        held,radial=nil,nil
+        if status.diveTrace then resetTraceSample() end
+        if status.comboTrace then finishPair("sealed") end
+        return
+    end
+    if traceOn() then traceGuard(traceInput,h,v) end
+    local keys,ids=v._Keys,st.pad
+    if status.wheelMode~="hold" and wheelEdge(c,h,v,keys,ids,storage) then
+        if status.comboTrace then finishPair("wheel") end
+        if trace.current then trace.current.wheel=true end
+        held=nil;return
+    end
+    if #routes>0 and routeEdge(c,h,v,storage,keys,ids) then
+        if status.comboTrace then finishPair("mapping") end
+        return
+    end
+    if status.comboTrace then
+        guardPair(observePair,h,v)
+        storage.pairOutput=pairsLog.step~=nil or pairsLog.guardStep~=nil
+    end
+    if status.diveMs>0 and not h:call("get_IsWeaponOn") then
+        local reason=carrySprint(c,h,v,keys,ids,storage,run)
+        if traceOn() then
+            if trace.current then trace.current.stop=reason end
+            traceGuard(traceStaged,keys)
+        end
+        return
+    end
+    if traceOn() then traceGuard(traceStaged,keys) end
     if status.comboMs<=0 then return end
     local a,b=ids.ATTACK_00,ids.ATTACK_01
     if not keys or keys:get_size()<=math.max(a,b,ids.ITEM_SLIDER_OPEN) then return end
@@ -669,8 +1401,11 @@ local function bufferEdge(args,storage)
     local now,wp=os.clock(),h:call("get_WeaponType")
     -- Keep only scalars between frames. Never replay input across pauses,
     -- profile changes, equipment changes or a lost/replaced input context.
-    if q and (q.wp~=wp or q.revision~=cfg.revision or frame-q.frame>2 or now-q.last>.15) then q=nil end
-    if not q and (ta==tb or (ta and second or first):call("get_On")) then return end
+    if q and (q.wp~=wp or q.revision~=cfg.revision or frame-q.frame>2 or now<q.last or now-q.last>.15) then q=nil end
+    -- Guard/special follow-ups use the same face buttons. No extra wait
+    -- for an attack already modified by a held special or focus strike.
+    local special=specialHeld(keys,ids) or specialHeld(p._Keys,ids)
+    if not q and (special or ta==tb or (ta and second or first):call("get_On")) then return end
     local id=q and q.id or (ta and a or b)
     local k,raw=keys[id],p._Keys[id]
     if not raw or raw._IsSealed or k==raw or not merged._Keys or merged._Keys:get_size()<=id or merged._Keys[id]==k then return end
@@ -684,9 +1419,18 @@ local function bufferEdge(args,storage)
     end
     local pair=(id==a and tb) or (id==b and ta)
     local held=k:call("get_On")
+    local other=id==a and b or a
+    local secondRaw=p._Keys[other]
+    local age=(now-q.start)*1000
     q.frame,q.last=frame,now
-    if pair or not held or (now-q.start)*1000>=status.comboMs then
+    -- Use the same sub-microsecond tolerance as the sprint and wheel timers.
+    if pair or special or not held or age+1e-6>=status.comboMs then
         override(storage,k,"press",q.analog)
+        if pair and not special and age<=status.comboMs+1e-6 and held and raw:call("get_On")
+            and secondRaw and not secondRaw._IsSealed and secondRaw:call("get_OnTrigger") then
+            q.other=other
+            stagedPair=q
+        end
         -- A tap shorter than the window still gets one down and one up.
         if not held then q.release=true;pending=q end
     else
@@ -695,9 +1439,14 @@ local function bufferEdge(args,storage)
     end
 end
 local function beforeMerge(args)
-    if not st or not st.done or halt or previous or not cfg or not cfg.enabled or status.bufferError or (status.comboMs<=0 and status.diveMs<=0 and #routes==0) then pending,sprint,held=nil,nil,nil;return end
+    if not st or not st.done or halt or previous or not cfg or not cfg.enabled or status.bufferError or (status.comboMs<=0 and status.diveMs<=0 and #routes==0 and status.wheelMode=="hold" and not status.diveTrace and not status.comboTrace) then pending,sprint,held,radial=nil,nil,nil,nil;return end
     local s=thread.get_hook_storage()
     local ok,err=pcall(bufferEdge,args,s)
+    if s.pairOutput then
+        s.pairOutput=nil
+        if ok and pairsLog.step then guardPair(pairOutput,args) end
+        if ok and pairsLog.guardStep then guardPair(guardOutput,args) end
+    end
     if not ok then
         local restored,why=pcall(restoreEdge,s)
         bufferFailure(restored and err or why)
@@ -712,10 +1461,18 @@ local function afterMerge(ret)
     return ret
 end
 local function configureBuffer()
+    radial,status.wheelMode,status.wheelMs=nil,"hold",0
     pending,sprint=nil,nil
     status.comboMs,status.diveMs,status.bufferError=0,0,nil
+    status.dive=nil
+    status.diveTrace=false
+    stagedPair=nil
+    finishPair("settings")
+    status.comboTrace,status.comboTraceError=false,nil
+    resetTraceSample()
+    diveDirty,nextDiveReport=false,0
     compileRoutes()
-    if not cfg.enabled or not (cfg.comboBuffer or cfg.diveGrace or #routes>0) then return end
+    if not cfg.enabled or not (cfg.comboBuffer or cfg.comboTrace or cfg.diveGrace or cfg.diveTrace or cfg.wheelMode~="hold" or #routes>0) then return end
     local ok,err=pcall(function()
         if not installed then
             local controller=assert(sdk.find_type_definition("app.cPlayerCommandController"),"controller unavailable")
@@ -726,15 +1483,43 @@ local function configureBuffer()
             sdk.hook(method,beforeMerge,afterMerge)
             installed=true
         end
+        if (cfg.diveGrace or cfg.diveTrace or cfg.comboTrace or cfg.comboBuffer) and not commandInstalled then
+            local controller=sdk.find_type_definition("app.cPlayerCommandController")
+            local command=assert(controller:get_method("updateCommand"),"command evaluation unavailable")
+            sdk.hook(command,function(args)
+                beforeCommand(args)
+                beforePairCommand(args)
+                if traceOn() then traceGuard(traceCommand,args) end
+                if status.comboTrace and cfg and cfg.comboTrace and st and st.done and not previous and not halt and not status.bufferError then
+                    guardPair(pairCommand,args)
+                    if pairsLog.guardStep then guardPair(guardCommand,args) end
+                end
+            end,afterMerge)
+            commandInstalled=true
+        end
     end)
     if ok then
+        status.wheelMode=cfg.wheelMode
+        status.wheelMs=cfg.wheelMode=="tapWheel" and cfg.mapHoldMs or cfg.wheelMode=="split" and cfg.wheelMs or 0
         status.comboMs=cfg.comboBuffer and cfg.comboMs or 0
+        status.comboTrace=cfg.comboTrace==true
         status.diveMs=cfg.diveGrace and cfg.diveMs or 0
+        if cfg.diveGrace then
+            status.dive={windows=0,evades=0,commands=0,commandEvades=0,repaired=0}
+        end
     else status.bufferError=tostring(err) end
 end
 local function tick()
     frame=frame+1
     if frame%10==0 and (not st or st.done) then pollConfig() end
+    if pairsLog.dirty and frame%10==0 and os.clock()>=pairsLog.nextWrite then flushPairs() end
+    if trace.dirty and frame%10==0 and os.clock()>=trace.nextWrite then flushTrace() end
+    -- Flush scalar counters outside input hooks. Never replay an old revision's samples.
+    if diveDirty and frame%30==0 and st and st.done and not halt and not previous and
+       not status.bufferError and os.clock()>=nextDiveReport then
+        diveDirty,nextDiveReport=false,os.clock()+2
+        pcall(json.dump_file,file..".status.json",status)
+    end
     if halt or not cfg or (not cfg.enabled and not previous) or frame%20~=0 then return end
     local m=sdk.get_managed_singleton("app.GameInputManager")
     local gui=sdk.get_managed_singleton("app.GUIManager")
@@ -796,6 +1581,7 @@ local function tick()
         if requested then watched=requested;requested=nil end
         previous=nil
         configureBuffer()
+        traceGuard(configureTrace)
         if not cfg.enabled then
             st=nil;selected=nil;status.weapon=nil
             report("off")
@@ -827,6 +1613,7 @@ re.on_pre_application_entry("UpdateBehavior",function()
     local ok,err=pcall(tick)
     if not ok then fail(err) end
 end)
+if re.on_script_reset then re.on_script_reset(function() pcall(flushTrace);pcall(flushPairs) end) end
 re.on_draw_ui(function()
     if imgui.tree_node("Wilds Input Manager") then
         imgui.text("Status: "..status.state.."  "..status.note)

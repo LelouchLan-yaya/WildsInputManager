@@ -30,11 +30,11 @@ public sealed partial class Manager {
             new Lesson("tourPrep","gameVersion",(FrameworkElement)editionButtons[0].Parent,T("tourIntro")+"\n"+T("tourGame")),
             new Lesson("tourPrep","device",device,T("iconTip")+" "+T("step1")),
             new Lesson("tourPrep","gameManage",manageGame,T("guidePick")+"\n"+T("gameManage")+"  →  "+T(Linked()||installState=="failed"?"diagnose":SetupLabel(installState))),
-            new Lesson("tourBasic","presets",(FrameworkElement)presets[1].Parent,T("tourPreset")+"\n"+NewHint()),
+            new Lesson("tourBasic","presets",(FrameworkElement)presets[1].Parent,T("tourPreset")+"\n"+ExampleHint()),
             new Lesson("tourBasic","save",apply,T("listenHelp")+" "+T("tourSave")),
             new Lesson("tourMore","language",languages,T("tourLang")),
             new Lesson("tourMore","enable",enable,T("tourToggle")),
-            new Lesson("tourMore","button",entries[0],T("tourTry")),
+            new Lesson("tourMore","button",entries[0],T("tourTry")+"\n"+T("peerHelp")),
             new Lesson("tourMore","tourCheck",check,T("tourConflict")+" "+T("conditionalHint")),
             new Lesson("tourMore","advanced",tabButtons["combat"],T("tourAdvanced")),
             new Lesson("tourMore","weapon",selectWeapon,T("tourWeapon")),
@@ -42,10 +42,10 @@ public sealed partial class Manager {
             new Lesson("tourMore","studio",studioButton,T("listenHelp")+" "+T("mapHelp")),
             new Lesson("tourMore","chord",chord,T("chordHelp")+"\n"+T("demoNote")),
             new Lesson("tourMore","dive",dive,T("diveHelp")),
-            new Lesson("tourMore","direction",turnButton,T("dirHelp")),
-            new Lesson("tourMore","advancedFilter",turnButton,T("tourFilter")),
+            new Lesson("tourMore","wheelSettings",wheelSettings,WheelModeLabel(data.wheelMode)+"   ·   "+WheelHelp(data.wheelMode,Effective(data,14,weapon))),
+            new Lesson("tourMore","direction",turnButton,T("dirHelp")+"\n"+T("reviewHelp")),
+            new Lesson("tourMore","turnReview",turnButton,T("tryTurn")+" "+T("demoNote")),
             new Lesson("tourMore","resume",turnButton,T("tourDemo")+" "+T("pctHelp")),
-            new Lesson("tourMore","learnTurns",turnButton,T("tourLearn")),
             new Lesson("tourManage","profiles",potion,T("shelf")),
             new Lesson("tourManage","rename",potion,T("tourFiles")),
             new Lesson("tourManage","motion",motion,T("tourMotion"))
@@ -133,7 +133,13 @@ public sealed partial class Manager {
         glass.Children.Add(rim);
         var zoom=new Border{Margin=new Thickness(11,7,11,7),IsHitTestVisible=false};glass.Children.Add(zoom);
         System.Windows.Media.RenderOptions.SetBitmapScalingMode(zoom,BitmapScalingMode.HighQuality);
-        var preview=DemoSlider(false);var buffer=DemoSlider(true);var tryKey=PracticeButton();
+        var preview=TurnTiming(100);preview.Name="TurnDemo";var buffer=DemoSlider(true);var tryKey=PracticeButton();
+        var tryTurn=new DockPanel{Margin=new Thickness(14,0,14,0),VerticalAlignment=VerticalAlignment.Center};
+        var turnCheck=new CheckBox{Name="PracticeTurn",Content=T("specialSheathe"),IsChecked=false,FontSize=17,VerticalAlignment=VerticalAlignment.Center};
+        var effect=Tone(T("aimFirst"),16,"Rim");effect.TextAlignment=TextAlignment.Center;effect.FitWidth=true;
+        effect.VerticalAlignment=VerticalAlignment.Center;effect.TextWrapping=TextWrapping.NoWrap;
+        turnCheck.Click+=(o,e)=>effect.Text=T(FocusLabel(turnCheck.IsChecked==true));
+        tryTurn.Children.Add(turnCheck);tryTurn.Children.Add(effect);glass.Children.Add(tryTurn);
         glass.Children.Add(preview);glass.Children.Add(buffer);glass.Children.Add(tryKey);p.Children.Add(glass);
         var info=Text("",17,"#FFFBEA");info.Margin=new Thickness(2,3,2,7);
         var note=new ScrollViewer{Content=info,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,MaxHeight=155,MinHeight=78};
@@ -179,7 +185,8 @@ public sealed partial class Manager {
             preview.Visibility=title=="resume"?Visibility.Visible:Visibility.Collapsed;
             buffer.Visibility=title=="chord"?Visibility.Visible:Visibility.Collapsed;
             tryKey.Visibility=title=="button"?Visibility.Visible:Visibility.Collapsed;
-            zoom.Visibility=title=="resume"||title=="button"||title=="chord"?Visibility.Collapsed:Visibility.Visible;
+            tryTurn.Visibility=title=="turnReview"?Visibility.Visible:Visibility.Collapsed;
+            zoom.Visibility=title=="turnReview"||title=="resume"||title=="button"||title=="chord"?Visibility.Collapsed:Visibility.Visible;
             screen.UpdateLayout();
             refresh();
             // BringIntoView scrolls asynchronously when the list is clipped.
@@ -197,9 +204,15 @@ public sealed partial class Manager {
         for(int i=0;i<lessons.Length;i++){
             tourIndex.SelectedIndex=i;screen.UpdateLayout();
             string title=lessons[i].title;
+            if(title=="turnReview"){
+                var demo=ControlsOf<CheckBox>(overlay).Single(b=>b.Name=="PracticeTurn");
+                demo.IsChecked=true;demo.RaiseEvent(new RoutedEventArgs(CheckBox.ClickEvent));
+                RenderTest(dir,"tour-stick");
+            }
             if(title=="button")practice.SelectedIndex=Array.IndexOf(VisibleChoices(0),"R1");
-            if(title=="resume"||title=="chord")ControlsOf<Slider>(overlay).Single(s=>s.Name==(title=="resume"?"TourDemo":"BufferDemo")).Value=title=="resume"?42:85;
-            if(new[]{"button","save","chord","resume","gameVersion"}.Contains(title))RenderTest(dir,"tour-"+title);
+            if(title=="resume")ControlsOf<ComboBox>(overlay).Single(s=>s.Name=="TurnDemo").SelectedIndex=1;
+            if(title=="chord")ControlsOf<Slider>(overlay).Single(s=>s.Name=="BufferDemo").Value=85;
+            if(new[]{"button","save","chord","resume","gameVersion","presets"}.Contains(title))RenderTest(dir,"tour-"+title);
         }
         tourIndex.SelectedIndex=4;
         ControlsOf<Button>(overlay).Single(b=>b.Name=="FinishBasics").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));

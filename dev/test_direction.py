@@ -63,6 +63,9 @@ function masked(should)
  assert((res==123)==should)
 end
 """
+stages=json.loads((root.parent/'src/StageTurns.json').read_bytes())
+def allowed(game):
+    return {k:v for k,v in stages[game+'Combat'].items() if v['pick']}
 def run(settings,pad_max=76):
     lua=LuaRuntime()
     lua.globals().cfg=lua.table_from(settings,recursive=True)
@@ -101,7 +104,7 @@ print('PASS: %d action metadata entries, scope restoration, 65/100%%, exit, stic
 # distinct indices, and make sure a sibling never matches the wrong slot.
 lua=run({'enabled':True,'turns':{k:100 for k in moves}})
 lua.execute("""
-function exerciseSlot(k,cat,idx,mode,id)
+function exerciseSlot(k,cat,idx,mode,id,visible)
  local w,kind=k:match("^wp(%d%d)%.(c[%w_]+)")
  local name='app.Wp'..w..'Action.'..kind
  local a=action(kind,id,mode)
@@ -109,16 +112,16 @@ function exerciseSlot(k,cat,idx,mode,id)
  ctrl['getAction(System.Int32,System.Int32)']=function(x,y)if x==cat and y==idx then return a else return other end end
  hunter.get_WeaponType=tonumber(w)
  for i=1,12 do tick() end
- begin(a,true);masked(true)
- call(name..'.doExit',a);masked(false)
+ begin(a,visible);masked(visible)
+ if visible then call(name..'.doExit',a);masked(false) end
  a.get_ActionGuideID=id+1;begin(a,false);masked(false)
  assert(#warnings==0,warnings[1])
 end
 """)
 for key,m in moves.items():
-    lua.globals().exerciseSlot(key,m['cat'],m['idx'],m['mode'],m['id'])
+    lua.globals().exerciseSlot(key,m['cat'],m['idx'],m['mode'],m['id'],key in allowed('Wilds' if m is moves.get(key) else 'Ascendance'))
 print('PASS: all catalog selectors, same-class variants, changed guide IDs and per-weapon routing')
-# Opt-in capture works on an action that has no bundled metadata. Only local
+# Unclassified actions must not enter the combat survey. Only local
 # training mode should produce data. A missing stick input must still be inert.
 lua=run({'enabled':True,'learnTurns':True})
 lua.execute("""
@@ -131,23 +134,49 @@ pad.get_LStickMagnitude=0
 tick();begin(extra,false);reset()
 assert(not stored)
 guide._IsTrainingArea=true;begin(extra,false);reset()
-assert(stored.weapons.wp03.actors['wp03.cExtra'].id==78)
-assert(stored.weapons.wp03.actors['wp03.cExtra'].deg==33)
+assert(not stored)
 local q={x=0,y=0,z=0,w=1}
-hunter.get_GameObject=obj{get_Transform=obj{get_Rotation=q}}
+local pos={x=0,z=0}
+hunter.get_GameObject=obj{get_Transform=obj{get_Rotation=q,get_Position=pos}}
 guide.get_IsPlayerAim=false;pad.get_LStickMagnitude=1;begin(mik,false)
+tick();pos.x=-.5;tick();pos.x=-1;tick()
+pos.x=-.7;tick()
 q.y=math.sin(math.pi/4);q.w=math.cos(math.pi/4)
-tick();reset();assert(stored.weapons.wp03.peaks['wp03.cMikiriSlash']>=89)
+tick();tick();reset()
+local row=stored.weapons.wp03.reach['wp03.cMikiriSlash']
+assert(row.slidefree==90 and row.backfree==90 and not row.free)
 assert(#warnings==0,warnings[1])
 """)
-print('PASS: explicit training capture, no combat capture, angle sample and move registration')
+# Reversal with a neutral crossing and a 120-degree request stopped at 60.
+lua=run({'enabled':True,'learnTurns':True})
+lua.execute("""
+json.dump_file=function(n,v)if n:find("moves") then stored=v end end
+guide.get_CurrentActionGuideParam=false;guide._IsTrainingArea=true;guide.get_IsPlayerAim=false
+local q={x=0,y=0,z=0,w=1}
+local pos={x=0,z=0}
+hunter.get_GameObject=obj{get_Transform=obj{get_Rotation=q,get_Position=pos}}
+mik.get_field=function(_,name)assert(name=="_MikiriTurnDeg");return 60 end
+pad.get_ActionInputWorldDir={x=0,z=-1}
+tick();begin(mik,false);tick();pos.z=.7;tick();pos.z=1;tick()
+pad.get_LStickMagnitude=0;pos.z=.8;tick();tick()
+pad.get_ActionInputWorldDir={x=math.sin(math.rad(120)),z=math.cos(math.rad(120))}
+pad.get_LStickMagnitude=1
+q.y=math.sin(math.rad(30));q.w=math.cos(math.rad(30))
+for i=1,6 do tick() end
+reset()
+local rec=stored.weapons.wp03
+local row=rec.reach["wp03.cMikiriSlash"]
+assert(row.slidefree==180 and row.backfree==60 and not row.free)
+assert(rec.stageDegrees["wp03.cMikiriSlash"]==60 and #warnings==0)
+""")
+print('PASS: explicit training capture, neutral crossing, separate slide and capped return')
 beta=json.loads((root.parent/'src/MovesBeta.json').read_text(encoding='utf-8-sig'))
 cfg={'enabled':True,'edition':'Ascendance','turns':{k:100 for k in beta}}
 run(cfg).execute("assert(not next(events))")
 run({'enabled':True,'learnTurns':True},86).execute("assert(not next(events))")
 lua=run(cfg,86)
 lua.execute("""
-function exerciseSlot(k,cat,idx,mode,id)
+function exerciseSlot(k,cat,idx,mode,id,visible)
  local w,kind=k:match("^wp(%d%d)%.(c[%w_]+)")
  local name='app.Wp'..w..'Action.'..kind
  local a=action(kind,id,mode)
@@ -155,14 +184,14 @@ function exerciseSlot(k,cat,idx,mode,id)
  ctrl['getAction(System.Int32,System.Int32)']=function(x,y)if x==cat and y==idx then return a else return other end end
  hunter.get_WeaponType=tonumber(w)
  for i=1,12 do tick() end
- begin(a,true);masked(true)
- call(name..'.doExit',a);masked(false)
+ begin(a,visible);masked(visible)
+ if visible then call(name..'.doExit',a);masked(false) end
  a.get_ActionGuideID=id+1;begin(a,false);masked(false)
  assert(#warnings==0,warnings[1])
 end
 """)
 for key,m in beta.items():
-    lua.globals().exerciseSlot(key,m['cat'],m['idx'],m['mode'],m['id'])
+    lua.globals().exerciseSlot(key,m['cat'],m['idx'],m['mode'],m['id'],key in allowed('Wilds' if m is moves.get(key) else 'Ascendance'))
 print('PASS: %d Ascendance selectors, cross-edition rejection'%len(beta))
 for edition,size in [('Wilds',76),('Ascendance',86)]:
     lua=run(dict(enabled=False,edition=edition),size)
@@ -215,7 +244,9 @@ end
 function step(a)ctrl.get_CurrentAction=a;tick() end
 function entry(key,cat,idx,id)
  local a,full=fresh(key,cat,idx,id)
- step(a);assert(requests==1,key);masked(true)
+ step(a)
+ if not selectable[key] then assert(requests==0,key);masked(false);step(other);return end
+ assert(requests==1,key);masked(true)
  step(a);assert(requests==1,key)
  call(full..'.doUpdate',a,nil,function()assert(not aim.get_IsAim)end)
  call(full..'.doExit',a);masked(false)
@@ -230,6 +261,7 @@ for game,size,count in [('Wilds',76,480),('Ascendance',86,721)]:
     model=stages[game]
     assert len(model)==count
     lua=run(dict(enabled=True,edition=game,turns={k:100 for k in model}),size)
+    lua.globals().selectable=lua.table_from(allowed(game),recursive=True)
     lua.execute(stageShim)
     for k,m in model.items():
         lua.globals().entry(k,m['cat'],m['idx'],m['id'])
@@ -266,12 +298,12 @@ lua.execute(stageShim+r"""
 guide.get_CurrentActionGuideParam=false
 json.dump_file=function(name,v)stored=v end
 local a=fresh('wp03.cBoostRenzokuSlash.2.50',2,50,4084)
-step(a);assert(requests==0);step(other)
-guide.get_IsPlayerAim=false
 local q={x=0,y=0,z=0,w=1}
 hunter.get_GameObject=obj{get_Transform=obj{get_Rotation=q}}
-step(a);q.y=math.sin(math.pi/4);q.w=math.cos(math.pi/4);tick();reset()
-assert(stored.weapons.wp03.peaks['wp03.cBoostRenzokuSlash.2.50']>=89)
+step(a);assert(requests==0);step(other)
+guide.get_IsPlayerAim=false
+step(a);q.y=math.sin(math.pi/4);q.w=math.cos(math.pi/4);tick();tick();reset()
+assert(stored.weapons.wp03.reach['wp03.cBoostRenzokuSlash.2.50'].free==90)
 assert(requests==0 and #warnings==0,warnings[1])
 """)
 lua=run(dict(enabled=False,edition='Ascendance'),86)
@@ -305,7 +337,7 @@ for game,size in [('Wilds',76),('Ascendance',86)]:
     local count=0
     local values={}
     json.dump_file=function(n,v)stored=v end
-    ctrl['getAction(System.Int32,System.Int32)']=function(cat,idx)
+    local function inactive(cat,idx)
      for k,m in pairs(expected) do
       local w,kind=k:match("^wp(%d%d)%.(c[%w_]+)")
       if tonumber(w)==hunter.get_WeaponType and m.cat==cat and m.idx==idx then
@@ -321,6 +353,11 @@ for game,size in [('Wilds',76),('Ascendance',86)]:
      end
      error("unlisted field")
     end
+    ctrl._ActionList=obj{get_Count=3,get_Item=function(cat)
+     return setmetatable({get_size=function()return 500 end},{__index=function(_,idx)
+      local a=inactive(cat,idx);a.get_Chara=nil;return a
+     end})
+    end}
     for i=1,350 do tick() end
     assert(count==0)
     guide._IsTrainingArea=true
@@ -340,3 +377,116 @@ for game,size in [('Wilds',76),('Ascendance',86)]:
     assert(seen==count and #warnings==0,warnings[1])
     """)
     print('PASS: stable training field capture, per-slot isolation and separate peaks',game,len(model))
+
+# Partial turns, delayed responses and mode isolation. Actual game caps
+# cannot be inferred from these synthetic orientations.
+for game,size in [('Wilds',76),('Ascendance',86)]:
+    for focus,assist,kind in [(False,False,"free"),(True,False,"focus"),(True,True,"assist")]:
+        key="wp03.cIaiSlash"
+        lua=run(dict(enabled=True,edition=game,learnTurns=True,turns={key:100} if assist else {}),size)
+        g=lua.globals();g.mode=kind;g.assist=assist;g.focus=focus
+        lua.execute("""
+        local files={}
+        json.dump_file=function(n,v)files[n]=v;return true end
+        guide.get_CurrentActionGuideParam=false
+        guide.get_IsPlayerAim=focus
+        local q={x=0,y=0,z=0,w=1}
+        local function turn(v)q.y=math.sin(math.rad(v)/2);q.w=math.cos(math.rad(v)/2)end
+        hunter.get_GameObject=obj{get_Transform=obj{get_Rotation=q}}
+        tick();begin(other,assist)
+        turn(35);tick();tick();tick()
+        ctrl.get_CurrentAction=mik;tick();reset()
+        local key='wp03.cIaiSlash'
+        local entries=files['WildsInputManager.turn-samples.json'].rows[key]
+        assert(entries[1].peak==35 and entries[1].request==90 and not entries[1].reached)
+        assert(not files['WildsInputManager.moves.json'])
+        turn(0);begin(other,assist);turn(15);tick();turn(40);tick();turn(90);tick();tick();reset()
+        local row=files['WildsInputManager.moves.json'].weapons.wp03.reach[key]
+        assert(row[mode]==90 and entries[2].reached==90 and entries[2].mode==mode)
+        for k in pairs(row)do assert(k==mode)end
+        for i=1,28 do turn(0);begin(other,assist);tick() end
+        assert(#entries==24)
+        guide._IsTrainingArea=false;turn(90);tick();tick();reset()
+        assert(not entries[24].reached and #warnings==0,warnings[1])
+        """)
+    print("PASS: partial turn, delayed response, separate free/focus/assist, session bounds",game)
+
+# All combat slots must be identifiable by the opt-in observer, independently
+# of which ones are selected for correction. Synthetic yaw is not game data.
+for game,size,basic in [('Wilds',76,moves),('Ascendance',86,beta)]:
+    lua=run(dict(enabled=True,edition=game,learnTurns=True),size)
+    lua.execute(stageShim+r"""
+    guide.get_CurrentActionGuideParam=false
+    guide.get_IsPlayerAim=false
+    local q={x=0,y=0,z=0,w=1}
+    local pos={x=0,z=0}
+    hunter.get_GameObject=obj{get_Transform=obj{get_Rotation=q,get_Position=pos}}
+    local data
+    json.dump_file=function(n,v)if n=='WildsInputManager.moves.json' then data=v end;return true end
+    function sampleSlot(k,cat,idx,id,mode)
+     local a=fresh(k,cat,idx,id)
+     a.get_StartTurnInfo.get_StartTurnType=mode
+     a.get_field=function()return nil end
+     q.y=0;q.w=1;pos.x=0
+     if mode==0 then step(a) else begin(a,false) end
+     local phase=k=='wp03.cMikiriSlash'
+     if phase then pos.x=-1;tick();pos.x=-.7;tick() end
+     q.y=math.sin(math.pi/4);q.w=math.cos(math.pi/4)
+     tick();tick();step(other);reset()
+     local w=data and data.weapons[k:sub(1,4)]
+     local rec=w and w.reach and w.reach[k]
+     if not combat[k] then assert(not rec,k);return end
+     assert(rec and (phase and rec.slidefree==90 and rec.backfree==90 or not phase and rec.free==90),k)
+     assert(requests==0 and #warnings==0,warnings[1])
+    end
+    """)
+    lua.globals().combat=lua.table_from(allowed(game),recursive=True)
+    for k,m in {**basic,**stages[game]}.items():
+        lua.globals().sampleSlot(k,m['cat'],m['idx'],m['id'],m['mode'])
+    print('PASS: simulated training routing',game,len(basic)+len(stages[game]))
+
+# Only match controlled responses from the same motion and phase.
+for game,size in [('Wilds',76),('Ascendance',86)]:
+    lua=run(dict(enabled=True,edition=game,learnTurns=True),size)
+    lua.execute("""
+    local out
+    json.dump_file=function(n,v)if n:find('turn%-samples') then out=v end;return true end
+    guide.get_CurrentActionGuideParam=false;guide._IsTrainingArea=true;guide.get_IsPlayerAim=false
+    local q={x=0,y=0,z=0,w=1}
+    hunter.get_GameObject=obj{get_Transform=obj{get_Rotation=q}}
+    local function trial(which)
+     layer.get_MotionID=44;layer.get_Frame=0;q.y=0;q.w=1
+     pad.get_ActionInputWorldDir={x=1,z=0}
+     tick();begin(other,false)
+     for j=1,10 do
+      layer.get_Frame=j
+      q.y=math.sin(math.rad(4*j));q.w=math.cos(math.rad(4*j))
+      if j==6 and which=='clip' then layer.get_MotionID=100 end
+      if j==6 and which=='drift' then pad.get_ActionInputWorldDir={x=-1,z=0} end
+      tick()
+     end
+     reset()
+     local a=out.rows['wp03.cIaiSlash'];return a[#a].compare
+    end
+    local t=trial('normal')
+    assert(t and t.motion==44 and t.phase==-1 and t.first==1 and t.last==10 and t.signed==90 and t.response==80)
+    assert(not trial('clip') and not trial('drift') and #warnings==0,warnings[1])
+    """)
+    print('PASS: matched 10-update window, reject changed motion or input',game)
+# A legacy capture must never inject an Ascendance-only slot into Wilds.
+lua=LuaRuntime()
+lua.execute(shim)
+lua.execute("""
+padMax=76
+local key='wp03.cIaiMoveWpOffSlash'
+cfg={enabled=true,edition='Wilds',turns={[key]=100},learnTurns=true}
+json.load_file=function(n)
+ if n=='WildsInputManager.json' then return cfg end
+ if n=='WildsInputManager.moves.json' then
+  return {schema=1,edition='Wilds',weapons={wp03={actors={[key]={id=100,mode=1}}}}}
+ end
+end
+""")
+lua.execute(program)
+lua.execute("assert(not events['app.Wp03Action.cIaiMoveWpOffSlash.doUpdate'])")
+print('PASS: local legacy cache cannot expand Wilds with Ascendance-only actions')

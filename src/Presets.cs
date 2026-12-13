@@ -8,10 +8,11 @@ using System.Windows.Media;
 using System.Collections.Generic;
 
 public sealed partial class Manager {
-    // A preset contains only the current scope's buttons. Whole profiles,
+    // Presets store buttons and the common wheel mode. Whole profiles,
     // preferences and turn overrides are deliberately outside this format.
     public sealed class ButtonSlot{
         public string name{get;set;}
+        public string wheelMode{get;set;}
         public Dictionary<string,string> map{get;set;}
     }
     readonly ButtonSlot[] slots=new ButtonSlot[2];
@@ -19,21 +20,35 @@ public sealed partial class Manager {
     string slotGroup;
     string SlotGroup{get{return appIds[edition]+"-"+IconType(data.style);}}
     string SlotPath(int n){return Path.Combine(home,"Presets",SlotGroup+"-"+n+".slot");}
-    string SlotName(int n){return String.IsNullOrWhiteSpace(slots[n].name)?T(n==0?"stockPreset":"newPreset"):slots[n].name;}
+    string SlotName(int n){return String.IsNullOrWhiteSpace(slots[n].name)?T(n==0?"stockPreset":"examplePreset"):slots[n].name;}
     static Layout NewButtons(int style){
+        // PS hunter actions rotate R1 -> L1 -> East -> North -> R1.
+        // Keep scene-specific interactions and assists independent.
         var result=Preset("CREATE");
+        result.style=style;
+        result.wheelMode="toggle";
+        result.schema=2;
+        result.weapons=new Dictionary<string,Dictionary<string,string>>();
+        result.actions=new Dictionary<string,string>{
+            {"ATTACK_SP_B","L1"},{"DASH","L1"},{"ATTACK_01","N"},
+            {"DODGE","S"},{"SIT","S"},{"BT_RIDE_CANCEL","S"},{"PT_DISMOUNT","S"},
+            {"WEAPON_OFF","W"},{"CLIMB_WALL_FALL","W"},{"ITEM","W"}
+        };
+        // Ascendance has a separate Boost trigger in the action guide.
+        // Leave both sheathed actions and the stick toggles independent.
+        if(edition==1)Assign(result,82,Effective(result,3),-1);
         if(!HasTouch(style))ConvertButtons(result);
-        result.style=style;return result;
+        return result;
     }
     static bool MatchButtons(Layout a,Layout b,int scope){
-        return RealActions().Where(Writable).All(i=>Effective(a,i,scope)==Effective(b,i));
+        return (scope>=0||a.wheelMode==b.wheelMode)&&RealActions().Where(Writable).All(i=>Effective(a,i,scope)==Effective(b,i));
     }
     ButtonSlot ReadSlot(int n){
         string path=SlotPath(n);
         try{
             if(File.Exists(path)&&new FileInfo(path).Length<32768){
                 var slot=json.Deserialize<ButtonSlot>(File.ReadAllText(path,Encoding.UTF8));
-                if(slot!=null&&(slot.name==null||slot.name.Length<=36)&&
+                if(slot!=null&&(slot.wheelMode==null||WheelModes.Contains(slot.wheelMode))&&(slot.name==null||slot.name.Length<=36)&&
                     (slot.map==null||ValidActions(slot.map)&&slot.map.Count==RealActions().Count(Writable)&&
                       (HasTouch(data.style)||!slot.map.ContainsValue("TOUCH"))))return slot;
             }
@@ -47,6 +62,7 @@ public sealed partial class Manager {
             var slot=slots[n]=ReadSlot(n);
             var plan=templates[n]=n==0?Preset(null):NewButtons(data.style);
             plan.style=data.style;
+            if(slot.map!=null)plan.wheelMode=slot.wheelMode??"hold";
             if(slot.map!=null)foreach(int id in RealActions().Where(Writable))Assign(plan,id,slot.map[actionIds[id]],-1);
         }
     }
@@ -58,7 +74,8 @@ public sealed partial class Manager {
         string path=SlotPath(n);
         Directory.CreateDirectory(Path.GetDirectoryName(path));
         var slot=reset?new ButtonSlot():new ButtonSlot{
-            name=name==T(n==0?"stockPreset":"newPreset")?null:name,
+            name=name==T(n==0?"stockPreset":"examplePreset")?null:name,
+            wheelMode=capture?data.wheelMode:slots[n].wheelMode,
             map=capture?RealActions().Where(Writable).ToDictionary(i=>actionIds[i],i=>Effective(data,i,weapon)):slots[n].map};
         string tmp=path+"."+Guid.NewGuid().ToString("N")+".tmp";
         try{
@@ -73,7 +90,7 @@ public sealed partial class Manager {
         if(weapon<0){
             var next=json.Deserialize<Layout>(json.Serialize(plan));
             next.weapons=data.weapons??next.weapons;next.enabled=data.enabled;
-            next.comboBuffer=data.comboBuffer;next.comboMs=data.comboMs;next.diveGrace=data.diveGrace;next.diveMs=data.diveMs;
+            next.comboBuffer=data.comboBuffer;next.comboMs=data.comboMs;next.diveTrace=data.diveTrace;next.comboTrace=data.comboTrace;next.diveGrace=data.diveGrace;next.diveMs=data.diveMs;next.wheelMs=data.wheelMs;next.mapHoldMs=data.mapHoldMs;
             next.routes=data.routes;next.turns=data.turns;next.learnTurns=data.learnTurns;
             if(next.weapons!=null&&next.weapons.Count>0){
                 next.schema=2;if(next.actions==null)next.actions=new Dictionary<string,string>();
@@ -82,11 +99,14 @@ public sealed partial class Manager {
         }else foreach(int i in RealActions().Where(Writable))Assign(data,i,Effective(plan,i),weapon);
         UpdateView("changed");
     }
-    string NewHint(){
-        var plan=NewButtons(data.style);
-        return T("newIdea")+"\n"+T("combo")+" "+KeyText(Label("R1")+" + "+Label("L1"))+"    "+
-            T("wheel")+" "+KeyLabel(Effective(plan,14))+"    "+T("map")+" "+KeyLabel(Effective(plan,34))+
-            (HasTouch(data.style)?"":"\n"+T("wheelRisk"));
+    string ExampleHint(){
+        LoadSlots();
+        var plan=templates[1];
+        string wheel=Effective(plan,14);
+        return SlotName(1)+"   ·   "+T("combo")+" "+KeyText(KeyLabel(Effective(plan,0))+" + "+KeyLabel(Effective(plan,1)))+"\n"+
+            T("wheel")+" "+KeyLabel(wheel)+" ("+WheelModeLabel(plan.wheelMode)+")"+"    "+T("n21")+" "+KeyLabel(Effective(plan,40))+"    "+T("map")+" "+KeyLabel(Effective(plan,34))+
+            "\n"+T("dash")+" "+KeyLabel(Effective(plan,9))+"    "+T("n22")+" "+KeyLabel(Effective(plan,41))+
+            (WheelMayBlock(wheel)?"\n"+WheelWarning(wheel):"");
     }
     void EditSlot(int n){
         LoadSlots();

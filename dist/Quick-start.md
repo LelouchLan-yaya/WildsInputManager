@@ -1,22 +1,58 @@
-# Wilds Input Manager · 0.17.1
+# Wilds Input Manager · 0.20.3
 
 A community-made controller editor for Monster Hunter Wilds and Ascendance on Windows x64 with .NET Framework 4.8. The two games keep separate settings. The editor does not need to stay open during play.
 
-**Upgrading**　Close the game and editor. Extract the new ZIP and run the new EXE. Select Wilds or Ascendance, click **Update scripts…** at the bottom of the main screen, check the game folder and click **Update scripts**. Repeat for the other game if needed. Skip this step if you see **Scripts installed**. Version 0.17.1 includes the same two scripts and optional framework as 0.17.0. Both are bundled in the EXE for offline setup.
+**Upgrading**　Close the game and editor. Extract the new ZIP and run the new EXE. Select Wilds or Ascendance, click **Update scripts…** at the bottom of the main screen, check the game folder and click **Update scripts**. Repeat for the other game if needed. Skip this step if you see **Scripts installed**. The revised combo buffer and attack-pair recorder require the 0.20.0 main Lua script. Update it even if you already use 0.19.x. Dive grace still supports up to 500 ms. Update the direction script when upgrading from 0.20.0 through 0.20.2. The main script stays at 0.20.0 and the optional framework is unchanged.
 
 1. Extract the archive to a writable folder. Start **WildsInputManager.exe** and choose your controller. Match the numbered icon style in the game. Clear external button swaps first.
 2. Select **Wilds** or **Ascendance**. Open **Manage game** and check the installation path. If needed, locate the correct MonsterHunterWilds.exe. Close the game before installing anything.
 3. If you already have a working REFramework, you can keep it. If it is missing, click **Install framework**. Leave the scripts option checked to install the bundled unofficial 01240 build and the scripts together. Verify the game folder before confirming. See [Third-party.md](Third-party.md) for the tested builds, license and checksum.
 4. Click **Install scripts** or **Update scripts** if offered. The editor installs missing files and backs up changed scripts before replacing them. It keeps your framework, saved profiles and unsaved edits. Pick a preset, review any conflicts and save. Launch the game through Steam.
-5. **?** reopens the guide. The first five steps cover the game, controller, installation, presets and saving. Continue for hands-on practice and advanced options. Practice leaves your settings unchanged. **New** uses the shoulder buttons for attacks. Hold **SHARE** on either PlayStation layout for the radial menu. On controllers without a touch pad, hold the right face button instead. The two editable presets are separate from the profile library.
-6. The full list opens first. The 30° filter uses the displayed stage or combo parameter. Neither predicts the maximum initial turn. In Ascendance, use Boost to see all 204 stages. Experimental rows request one native stick turn on entry. Some stages may reject or override it.
-7. **Dive grace** is off by default. With your weapon sheathed, sprint away from the monster. Keep the stick in that direction while sliding from Sprint to Evade. Sprint stays held briefly after release even without an evade. Start with 120 ms and adjust between 30 and 250 ms. The game checks whether a dive is possible. Dive grace and the extra turn stages have offline tests only.
+5. **?** reopens the guide. The first five steps cover the game, controller, installation, presets and saving. Continue for hands-on practice and advanced options. Practice leaves your settings unchanged. **Original** and **Example** are editable button presets. Common presets also set the radial menu mode. They retain your hold threshold, dive grace, combo buffer, shortcuts and turn settings.
+
+   In **Example**, the right bumper and top face button are your standard attacks. Use the left bumper to sprint and **D-pad Up** to call your Seikret. On PlayStation, press **SHARE** once to open the wheel and again to close it. Press the touch pad for the map. On Xbox and Switch Pro, tap **View**, **Back** or **−** to toggle the wheel. Hold for one second to open the map. Existing profiles and saved presets keep their mode. To change just the mode, use **Input assists → Radial menu controls**.
+
+6. **Recommended** opens first. Choose moves yourself or check **More moves**. Recommendations use game parameters and any comparable training records. Nothing is selected by default. Each edition uses its own actions. Hidden transitions stay inactive even with an old profile.
+7. **Dive grace** is off by default. With your weapon sheathed, sprint away from the monster. Keep the stick in that direction while sliding from Sprint to Evade. Evading no longer ends the hold early. Releasing Sprint without evading can still delay stopping. Start with 120 ms and adjust between 30 and 500 ms in 10 ms steps. At 500 ms, stopping may take an extra half second. Older scripts reject values above 250 ms. The game checks whether a dive is possible. Dive grace has been observed in Ascendance. The extra turn stages have offline tests only.
+
+## Optional training diagnostics
+
+For optional troubleshooting, open **? → Diagnostics**, check **Record training turns locally**, close Diagnostics and save. In training, keep a weapon equipped for a few seconds to read known fields without performing each move. In the training area, use the same starting pose and stick direction for normal play, Focus without correction and Focus with correction. Keep the camera steady. Foresight Slash uses reverse displacement and an estimated change of travel direction to separate the backstep and return. The two phases need in-game validation.
+
+The script stores reached angles locally in WildsInputManager.moves.json and the latest 24 attempts per action from this session in WildsInputManager.turn-samples.json under reframework/data. Incomplete attempts help identify possible limits. A turn can also come from animation or camera movement. Stop recording and save before comparing files. Names for stages without an official Chinese label are descriptive translations.
+
+## Compare attack pairs
+
+Enable **Log attack pairs locally** in **Input assists** and save with attack buffering off. In training, draw your weapon and center the stick. Press each standard attack separately once, then press both together three to five times by hand. Alternate which button leads. Wait for the character to return to idle between attempts.
+
+Keep logging on and repeat after saving at 40 ms and 85 ms. Wait for the game to confirm each change. After the last attack, wait two seconds, disable logging and save. Leave buffering at your preferred setting.
+
+The local file reframework/data/WildsInputManager.combo.json keeps up to 48 attack-pair trials from this session. Ascendance also keeps up to 56 training samples with weapon inputs, guide data including the separate Boost prompt when available, and subsequent actions. Different attack buttons pressed within 200 ms are grouped for analysis. The recorder follows action changes for up to 850 ms unless another trial or context change interrupts it. Those limits do not change the input window. A new recording session replaces the file once it observes an attack. Exported profiles leave logging disabled.
+
+The recorder distinguishes sampled button spacing, buffer delay, merged commands and observed moves. Native timers are read only when available. Same-frame input alone cannot confirm a move. This build also corrects rounding at the exact buffer deadline to avoid waiting one extra frame.
+
+## Compare dive inputs
+
+Under **Input assists**, enable **Log dive tests locally**. Start with dive grace off and save. With the weapon sheathed, run away from a monster. Evade once while holding Sprint to establish a reference. Then release Sprint about 300 ms before Evade. Enable grace, set it to 500 ms, save and repeat the release test. Leave logging on throughout. Wait two seconds, turn logging off and save.
+
+The game keeps the last 96 events of the current recording session in `reframework/data/WildsInputManager.dive.json`. A new session with recorded input replaces the file. Each game has its own local log. Switching grace off preserves the comparison. Logged input, command and action signals help distinguish a simulated hold from the resulting move. Missing fields are unknown. Results may vary by scene and timing.
+
+## Radial menu controls
+
+Open **Input assists → Radial menu controls**. The trigger follows the selected weapon or common layout. The mode and threshold apply to all weapons.
+
+- **Hold** opens the wheel until you release the button. Profiles without a saved mode use this setting.
+- **Toggle** opens on one press and closes on the next. Use a separate map button.
+- **Tap / hold** opens the map when you release a short tap. Hold for 180 ms to open the wheel and release to close. Adjust from 100 to 500 ms in 10 ms steps. This is the previous Xbox and Switch Pro example.
+- **Tap for wheel, hold for map** toggles the wheel on a short tap. Release before the threshold to open the wheel. Press again to close. Holding from a closed wheel opens the map without opening the wheel first. Holding from an open wheel closes it first. The default is 1000 ms, adjustable from 500 to 1500 ms in 50 ms steps. Each timed mode remembers its own threshold.
+
+The panel explains what the selected button does. When it offers **Use suggested buttons**, review each change from left to right. The button disappears when the bindings match. It keeps your hold threshold. Choose **Cancel** to discard the preview or **Apply** and save to keep it. Weapon overrides still take precedence. Test right-stick selection, face buttons and the D-pad in your preferred in-game layout. The new modes have only been tested offline.
 
 ## Change bindings while playing
 
 Once the scripts are installed, launch the game. While playing, choose the running game, make a change and save. Return to the game if it pauses in the background. The editor confirms the change after both scripts reply. Startup and scene transitions can delay confirmation.
 
-Saving updates the current layout, weapon overrides and turn settings. Slider changes affect the next move. To restore native input and suspend turn correction, disable the mod in the editor and save. Exporting a profile alone won't change the game. If the game reports an error, correct the layout and save again. The previous file is available as `WildsInputManager.json.bak` in the game's `reframework/data` folder.
+Saving updates the current layout, weapon overrides and turn settings. In Focus, attacks normally follow the reticle. For a checked move, tilt the left stick at the start to choose a direction. Neutral input keeps reticle control. Choose Start only, First half, Most of it or Whole move for the duration. The next move uses its own setting. To restore native input and suspend turn correction, disable the mod in the editor and save. Exporting a profile alone won't change the game. If the game reports an error, correct the layout and save again. The previous file is available as `WildsInputManager.json.bak` in the game's `reframework/data` folder.
 
 ## Controller shortcuts and diagnostics
 
@@ -41,13 +77,21 @@ Use **Diagnostics** in the guide or game management. Check the selected director
 
 **Combo input buffer** is off by default. Enable it in **Input assists** and save. Start at 40 ms and adjust from 10 to 100 ms in 5 ms steps. This setting is shared by weapons in the selected game and stored in full profiles. Button presets leave it alone.
 
-With your weapon drawn on foot, hold normal attack 1 or 2 and press the other before the wait ends. The pair reaches the game in the same frame, in either order. Simultaneous presses pass through immediately. A single press waits for release or timeout, rounded to a game frame. Lower the value if single attacks feel slow. Raise it if the two attacks still come out separately. A Long Sword Fade Slash was tested at 85 ms in Ascendance.
+With your weapon drawn on foot, hold normal attack 1 or 2 and press the other before the wait ends. The script submits both presses together in either order. Simultaneous presses pass through immediately. A single press waits for release or timeout, rounded to a game frame. Lower the value if single attacks feel slow. Raise it if the two attacks still come out separately. An earlier build was tested with Long Sword Fade Slash at 85 ms in Ascendance.
+
+Holding Special Attack / Guard or Focus Strike skips the wait. If the first press disappears during input merging, the script can temporarily restore it while the game evaluates commands that frame. This requires both physical buttons to remain down, a new second press within the window and no release of the first button. Logging is optional. These changes have offline coverage only.
 
 Only these two controller actions are buffered. Other moves that use either input may also feel different. The feature does not buffer a third button, interrupt moves, or bypass the game's action requirements. It leaves the menu and keyboard tables alone. It pauses while riding a Seikret or holding the radial menu button.
 
 ## Shared buttons
 
-Actions that already share an input by default can move together. Hover over an action to check its original pairings. In Ascendance, a newly shared button between a Boost action and a regular action can depend on the game state. These notes are informational. For a new conflict in the same context, you can still choose to keep the bindings.
+Actions that already share an input by default can move together. Hover over an action to check its original pairings. In Ascendance, a newly shared button between a Boost action and a regular action can depend on the game state. The Charge Blade guard warning flags a shared Attack 1 and Boost action button. Other conditional notes are informational. For a new conflict in the same context, you can still choose to keep the bindings.
+
+**Actions with the same default button**　The controller view shows the original button under each action. After a change, review the suggestion at the bottom. Sprint, Focus Strike and Boost action are suggested together if still on their default button. Other contexts and customized bindings start unchecked. Review new conflicts before confirming or dismiss the suggestion to keep just your edit. Common edits preserve weapon overrides.
+
+**Ascendance Boost controls**　The original R1 input is **Boost action** (keyboard Z). Press L3 + R3 together to **Activate Boost** (keyboard G). Edit the two stick buttons on the same row. The built-in example moves Boost action to L1 (Xbox LB, Switch L), keeps Attack 1 on R1 (RB, R) and preserves the two stick buttons.
+
+**Keep your existing layout**　Under **Boost**, if Attack 1 and Boost action share R1 while Sprint and Focus Strike share L1, choose **Set Boost action to L1** and save. Select Charge Blade first to limit this edit to one weapon. In training, hold R2 in sword mode and compare the two prompts with the moves on R1 and L1. The in-game icons still need verification.
 
 ## Recovery
 

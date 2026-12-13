@@ -25,7 +25,7 @@ local ok,matching=pcall(editionOK)
 if not ok or not matching then log.warn("[WIM turns] Unknown controller table or wrong edition");return end
 local cacheFile=base..".moves.json"
 local catalog=load(cacheFile)
-if catalog.schema~=1 or (catalog.edition or "Wilds")~=edition or type(catalog.weapons)~="table" then catalog={schema=1,weapons={}} end
+if catalog.schema~=1 or catalog.edition~=edition or type(catalog.weapons)~="table" then catalog={schema=1,weapons={}} end
 catalog.edition=edition
 local frame,master,wp,active,dirty=0,nil,nil,nil,false
 local guideID,seen=nil,{}
@@ -2380,12 +2380,22 @@ local stageRegistry=beta and {
  ["wp13.cWeakAmmoFall.2.1"]={2,1,0,-1},
 }
 local fieldSlots=beta and {
+ {"wp00.cWallDashAttack.2.48",2,48,0,-989466944,"_RotationMaxDeg"},
  {"wp01.cBoostFinishSlash.2.83",2,83,0,22518,"_MaxTurnDeg"},
  {"wp01.cWallDashToFallStab.2.34",2,34,0,-1201359616,"_RotationMaxDeg"},
  {"wp02.cWallDashToFallSlash.2.59",2,59,0,13132,"_RotationMaxDeg"},
  {"wp03.cBoostAction",1,175,1,23571,"_ChargeTurnLimitDegree"},
+ {"wp03.cIaiKijinSlash.2.26",2,26,0,491596736,"_IaiTurnDegMax"},
+ {"wp03.cIaiKijinSlash2.2.58",2,58,0,10783,"_IaiTurnDegMax"},
+ {"wp03.cIaiKijinSlash2Red.2.61",2,61,0,10783,"_IaiTurnDegMax"},
+ {"wp03.cIaiKijinSlash2White.2.59",2,59,0,10783,"_IaiTurnDegMax"},
+ {"wp03.cIaiKijinSlash2Yellow.2.60",2,60,0,10783,"_IaiTurnDegMax"},
+ {"wp03.cIaiKijinSlashRed.2.29",2,29,0,491596736,"_IaiTurnDegMax"},
+ {"wp03.cIaiKijinSlashWhite.2.27",2,27,0,491596736,"_IaiTurnDegMax"},
+ {"wp03.cIaiKijinSlashYellow.2.28",2,28,0,491596736,"_IaiTurnDegMax"},
  {"wp03.cIaiSlash",2,25,1,1506281344,"_IaiTurnDegMax"},
  {"wp03.cMikiriSlash",2,16,2,456426976,"_MikiriTurnDeg"},
+ {"wp03.cWallDashToFallSlash.2.45",2,45,0,1153596544,"_RotationMaxDeg"},
  {"wp04.cFullSwingCharge",2,17,1,9109,"_ChargeTurnLimitDegree"},
  {"wp05.cWallDashToAttack.2.12",2,12,0,813941056,"_RotationMaxDeg"},
  {"wp06.cChargeStab",2,76,1,-1,"_MaxTurnDeg"},
@@ -2393,19 +2403,28 @@ local fieldSlots=beta and {
  {"wp06.cStrongCounterAttack",2,84,1,894130624,"_MaxTurnDeg"},
  {"wp06.cStrongStab.2.69",2,69,1,-1479629056,"_MaxTurnDeg"},
  {"wp06.cStrongStab.2.82",2,82,1,-1479629056,"_MaxTurnDeg"},
+ {"wp06.cStrongStab1",2,10,1,-1479629056,"_MaxTurnDeg"},
  {"wp06.cSuperGuardToChargeStab",2,80,1,894130624,"_MaxTurnDeg"},
  {"wp06.cSuperStrongCounterAttack",2,85,1,16092,"_MaxTurnDeg"},
  {"wp06.cWallDashToFallStab",2,49,1,1297109504,"_RotationMaxDeg"},
  {"wp07.cWallDashToFallStab.2.57",2,57,0,452042176,"_RotationMaxDeg"},
  {"wp08.cAxeWallDashAttack.2.71",2,71,0,364805504,"_RotationMaxDeg"},
+ {"wp08.cSwordWallDashAttack.2.72",2,72,0,638112384,"_RotationMaxDeg"},
+ {"wp09.cAxeWallDashAttack.2.51",2,51,0,-1735603712,"_RotationMaxDeg"},
+ {"wp09.cSwordWallDashAttack.2.50",2,50,0,2068811520,"_RotationMaxDeg"},
  {"wp10.cBatonJDiveAttackLand",2,51,5,-295633312,"_AttackTurnDegMax"},
+ {"wp10.cBatonJDiveAttackLandSuper",2,52,5,1656416768,"_AttackTurnDegMax"},
  {"wp10.cWallDashToFallSlash.2.42",2,42,0,-231843008,"_RotationMaxDeg"},
  {"wp10.cWallGrabToJump.2.41",2,41,0,1346175616,"_RotationMaxDeg"},
+ {"wp11.cDashClimbShot.2.34",2,34,0,1517435520,"_RotationMaxDeg"},
+ {"wp12.cWallDashAttackJump.2.50",2,50,0,-1186903424,"_MaxTurnDeg"},
+ {"wp13.cWallDashAttackJump.2.64",2,64,0,-1483447424,"_MaxTurnDeg"},
 } or {
  {"wp01.cWallDashToFallStab.2.34",2,34,0,-1201359616,"_RotationMaxDeg"},
  {"wp02.cWallDashToFallSlash.2.59",2,59,0,13132,"_RotationMaxDeg"},
  {"wp03.cIaiSlash",2,25,1,1506281344,"_IaiTurnDegMax"},
  {"wp03.cMikiriSlash",2,16,2,456426976,"_MikiriTurnDeg"},
+ {"wp04.cChargeGurad.2.80",2,80,0,-1,"_TurnAngleMax"},
  {"wp04.cFullSwingCharge",2,17,1,43491296,"_ChargeTurnLimitDegree"},
  {"wp05.cWallDashToAttack.2.12",2,12,0,813941056,"_RotationMaxDeg"},
  {"wp06.cChargeStab",2,76,1,-1,"_MaxTurnDeg"},
@@ -2422,6 +2441,953 @@ local fieldSlots=beta and {
  {"wp10.cWallDashToFallSlash.2.42",2,42,0,-231843008,"_RotationMaxDeg"},
  {"wp10.cWallGrabToJump.2.41",2,41,0,1346175616,"_RotationMaxDeg"},
 }
+local combatSlots=beta and {
+ ["wp00.cBoostAction2ParryAttack.2.80"]="",
+ ["wp00.cBoostAction2ParryCharge.2.79"]="_Phase",
+ ["wp00.cBoostGuard.1.173"]="multi",
+ ["wp00.cCharge"]="_Phase",
+ ["wp00.cCloseSlash"]="",
+ ["wp00.cGuardLaserMoveF"]="",
+ ["wp00.cGuardLaserMoveL"]="",
+ ["wp00.cGuardLaserMoveR"]="",
+ ["wp00.cKick"]="",
+ ["wp00.cMoveParryCharge.2.69"]="_Phase",
+ ["wp00.cParryCharge"]="_Phase",
+ ["wp00.cParrySlash"]="",
+ ["wp00.cParrySlashForward"]="",
+ ["wp00.cPenetrateSlashHitR.2.36"]="_Phase",
+ ["wp00.cPenetrateSlashHitWeak.2.33"]="_Phase",
+ ["wp00.cPenetrateSlashHitWeakR.2.37"]="_Phase",
+ ["wp00.cSideSlash.2.19"]="",
+ ["wp00.cSideSlash.2.2"]="",
+ ["wp00.cSlidingSlash2"]="_Phase",
+ ["wp00.cSpiritCharge"]="_Phase",
+ ["wp00.cSpiritSideSlash"]="",
+ ["wp00.cSpiritSideSlashCloseMove.2.67"]="_Phase",
+ ["wp00.cSpiritVerticalSlash"]="",
+ ["wp00.cSpiritVerticalSlash2"]="",
+ ["wp00.cStrike"]="",
+ ["wp00.cStrongCharge"]="_Phase",
+ ["wp00.cStrongSideSlash"]="",
+ ["wp00.cStrongVerticalSlash"]="",
+ ["wp00.cTackle.2.15"]="",
+ ["wp00.cTackle.2.17"]="",
+ ["wp00.cUpSlash.2.20"]="_Phase",
+ ["wp00.cUpSlash.2.4"]="_Phase",
+ ["wp00.cVerticalFly"]="_Phase",
+ ["wp00.cVerticalSlash"]="",
+ ["wp00.cWallDashAttack.2.48"]="_Phase",
+ ["wp01.cAimComboStart"]="",
+ ["wp01.cAimComboStartFly"]="_Phase",
+ ["wp01.cBackStepCharge"]="_Phase",
+ ["wp01.cBoostAction.1.175"]="",
+ ["wp01.cBoostAimRopeHookThrow.2.79"]="_Phase",
+ ["wp01.cBoostFinishSlash.2.83"]="",
+ ["wp01.cBoostItemAttack.2.77"]="",
+ ["wp01.cBoostSpinSlash2.2.82"]="",
+ ["wp01.cChargeSlash"]="",
+ ["wp01.cDashSlash"]="",
+ ["wp01.cFallBash"]="_Phase",
+ ["wp01.cFallStab"]="_Phase",
+ ["wp01.cFinishSlash.2.6"]="_Phase",
+ ["wp01.cFinishSlash.2.8"]="_Phase",
+ ["wp01.cFinishSlashAttack"]="",
+ ["wp01.cFinishSlashComboLast"]="_Phase",
+ ["wp01.cGuardSlash"]="",
+ ["wp01.cHorizontalSlash"]="",
+ ["wp01.cJumpSlash"]="_Phase",
+ ["wp01.cJustGuardSlash"]="",
+ ["wp01.cJustRushCombo0"]="",
+ ["wp01.cJustRushCombo1"]="",
+ ["wp01.cJustRushCombo2"]="",
+ ["wp01.cJustRushStart"]="",
+ ["wp01.cShieldBash1"]="",
+ ["wp01.cShieldBash2"]="",
+ ["wp01.cShieldBash3"]="",
+ ["wp01.cSlash1"]="",
+ ["wp01.cSlash2"]="",
+ ["wp01.cSlash3"]="",
+ ["wp01.cSlidingSlash"]="",
+ ["wp01.cSpinSlash"]="",
+ ["wp01.cSpinSlash2"]="",
+ ["wp01.cSpinUpperSlash"]="",
+ ["wp01.cStepSlash.2.3"]="",
+ ["wp01.cStepSlash.2.4"]="",
+ ["wp01.cTechnicalGuardMove.2.53"]="",
+ ["wp01.cUpperSlash.2.11"]="",
+ ["wp01.cUpperSlash.2.19"]="",
+ ["wp01.cVerticalSlash"]="",
+ ["wp01.cWallDashToFallStab.2.34"]="_Phase",
+ ["wp02.cAimAttackDrill.2.24"]="_Phase",
+ ["wp02.cAirKijinOff"]="_Phase",
+ ["wp02.cAirKijinOn"]="_Phase",
+ ["wp02.cAirSpin"]="_Phase",
+ ["wp02.cAirSpinFinish.2.30"]="_Phase",
+ ["wp02.cConstSpin.2.32"]="multi",
+ ["wp02.cJumpSlash"]="_Phase",
+ ["wp02.cKijinChain1"]="",
+ ["wp02.cKijinChain1NoCombo"]="",
+ ["wp02.cKijinChain2"]="",
+ ["wp02.cKijinMoveSlashL"]="",
+ ["wp02.cKijinMoveSlashR"]="",
+ ["wp02.cKijinReverseSlash"]="",
+ ["wp02.cKijinRush.2.12"]="_Phase",
+ ["wp02.cKijinSixTimeSlash"]="",
+ ["wp02.cKijinSlidingSlash"]="_Phase",
+ ["wp02.cKijinSpinSlash"]="_Phase",
+ ["wp02.cKijinTwiceSlash"]="",
+ ["wp02.cKijinTwiceSpinSlash"]="",
+ ["wp02.cKijinUpperSlash"]="",
+ ["wp02.cMoveKijinOn"]="",
+ ["wp02.cRanbu1"]="",
+ ["wp02.cRanbu2"]="",
+ ["wp02.cRanbu3"]="",
+ ["wp02.cSlidingSlash"]="_Phase",
+ ["wp02.cSpinSlash"]="",
+ ["wp02.cSweepSlash"]="",
+ ["wp02.cSweepSlashNoCombo"]="",
+ ["wp02.cTwiceSlash"]="",
+ ["wp02.cTwiceSlashReverse"]="",
+ ["wp02.cUpperSlash"]="",
+ ["wp02.cWallDashToFallSlash.2.59"]="_Phase",
+ ["wp02.cWheelSlash"]="",
+ ["wp03.cBackSlash"]="",
+ ["wp03.cBoostAction"]="_Phase",
+ ["wp03.cBoostActionFinish.2.48"]="",
+ ["wp03.cBoostActionFinish.2.49"]="",
+ ["wp03.cBoostMikiriSlash.2.56"]="",
+ ["wp03.cBoostRenzokuSlash.2.50"]="",
+ ["wp03.cBoostRenzokuSlashFinish"]="_Phase",
+ ["wp03.cCloseSlash"]="",
+ ["wp03.cIaiKijinSlash.2.26"]="",
+ ["wp03.cIaiKijinSlash2.2.58"]="",
+ ["wp03.cIaiKijinSlash2Red.2.61"]="",
+ ["wp03.cIaiKijinSlash2White.2.59"]="",
+ ["wp03.cIaiKijinSlash2Yellow.2.60"]="",
+ ["wp03.cIaiKijinSlashRed.2.29"]="",
+ ["wp03.cIaiKijinSlashWhite.2.27"]="",
+ ["wp03.cIaiKijinSlashYellow.2.28"]="",
+ ["wp03.cIaiMoveWpOffSlash"]="_Phase",
+ ["wp03.cIaiSlash"]="",
+ ["wp03.cIaiWpOff"]="_Phase",
+ ["wp03.cJumpSlash"]="_Phase",
+ ["wp03.cKabutowariRunUpJump.2.19"]="_Phase",
+ ["wp03.cKabutowariSlash"]="_Phase",
+ ["wp03.cKijinCharge"]="_Phase",
+ ["wp03.cKijinJumpSlash1"]="_Phase",
+ ["wp03.cKijinJumpSlash2"]="_Phase",
+ ["wp03.cKijinJumpSlash3"]="_Phase",
+ ["wp03.cKijinSlash1"]="_Phase",
+ ["wp03.cKijinSlash1NoCombo"]="",
+ ["wp03.cKijinSlash2"]="_Phase",
+ ["wp03.cKijinSlash3"]="_Phase",
+ ["wp03.cKijinSlashFront"]="",
+ ["wp03.cKijinSlashRound"]="_Phase",
+ ["wp03.cKijinStub"]="",
+ ["wp03.cLeftStepSlash"]="",
+ ["wp03.cMikiriSlash"]="",
+ ["wp03.cRedKijinSlashFinal"]="",
+ ["wp03.cRightStepSlash"]="",
+ ["wp03.cSlash1"]="",
+ ["wp03.cSlash1NoCombo"]="",
+ ["wp03.cSlash2"]="",
+ ["wp03.cSlash3"]="",
+ ["wp03.cStub"]="",
+ ["wp03.cUSlash"]="",
+ ["wp03.cWallDashToFallSlash.2.45"]="_Phase",
+ ["wp03.cWeakHitSlash.2.34"]="",
+ ["wp04.cAimHitSlashAround.2.2"]="",
+ ["wp04.cBoostChargeSlidingSlash.2.96"]="_Phase",
+ ["wp04.cBoostRocketStamp.2.93"]="",
+ ["wp04.cBounce1"]="",
+ ["wp04.cBounce2"]="",
+ ["wp04.cBounce3"]="",
+ ["wp04.cBounce4"]="",
+ ["wp04.cBounceAttack1"]="",
+ ["wp04.cBounceAttack2"]="",
+ ["wp04.cBounceAttack3"]="",
+ ["wp04.cBounceAttack4"]="",
+ ["wp04.cBounceFinish"]="",
+ ["wp04.cBuffCharge1Swing2"]="",
+ ["wp04.cBuffCharge2Swing"]="",
+ ["wp04.cBuffCharge3Lash"]="",
+ ["wp04.cCharge1Swing1"]="",
+ ["wp04.cCharge1Swing2"]="",
+ ["wp04.cCharge2Swing"]="",
+ ["wp04.cCharge3Lash"]="",
+ ["wp04.cCharge3Spin"]="_Phase",
+ ["wp04.cCharge3SpinAttack1"]="",
+ ["wp04.cCharge3SpinAttack2"]="",
+ ["wp04.cCharge3SpinFinish"]="",
+ ["wp04.cChargeAimIdleSubAimChargeLoop.2.82"]="multi",
+ ["wp04.cChargeAimIdleSubimChargeStart.2.81"]="multi",
+ ["wp04.cChargeAimWalkSubimChargeStart.2.84"]="_Phase",
+ ["wp04.cChargeLoop.2.19"]="",
+ ["wp04.cChargeRun.2.20"]="_Phase",
+ ["wp04.cChargeStart"]="",
+ ["wp04.cChargeStepUp1.2.23"]="_HorizontalPhase",
+ ["wp04.cChargeStepUp2.2.24"]="_HorizontalPhase",
+ ["wp04.cChargeStepUp3.2.25"]="_HorizontalPhase",
+ ["wp04.cFullSwing"]="",
+ ["wp04.cFullSwingCharge"]="_Phase",
+ ["wp04.cJumpChargeFall"]="_Phase",
+ ["wp04.cJumpChargeSwingLv1"]="_Phase",
+ ["wp04.cJumpChargeSwingLv2"]="_Phase",
+ ["wp04.cJumpChargeSwingLv3"]="_Phase",
+ ["wp04.cJumpSwing"]="_Phase",
+ ["wp04.cParryCloseMove.2.88"]="_Phase",
+ ["wp04.cSSwing"]="",
+ ["wp04.cSuperChargeMove.2.77"]="",
+ ["wp04.cSuperChargeStartToLoop.2.76"]="_Phase",
+ ["wp04.cVSwing1"]="",
+ ["wp04.cVSwing2"]="_Phase",
+ ["wp04.cVSwingMoveBack"]="",
+ ["wp04.cVSwingMoveFront"]="",
+ ["wp04.cVSwingMoveLeft"]="",
+ ["wp04.cVSwingMoveRight"]="",
+ ["wp04.cWpOnSwing1"]="",
+ ["wp04.cWpOnSwing2"]="",
+ ["wp05.cAimStub"]="",
+ ["wp05.cBackAttack"]="",
+ ["wp05.cComboStrongAttack"]="",
+ ["wp05.cFrontAttack"]="",
+ ["wp05.cJumpMStart"]="_Phase",
+ ["wp05.cJumpSwing"]="_Phase",
+ ["wp05.cJumpSwing_00_01"]="_Phase",
+ ["wp05.cJumpSwing_01"]="_Phase",
+ ["wp05.cLeftAttack"]="",
+ ["wp05.cMMove.2.36"]="",
+ ["wp05.cMStart1"]="_Phase",
+ ["wp05.cMStart1FrontOnly"]="_Phase",
+ ["wp05.cMStart1_SP_00"]="_Phase",
+ ["wp05.cMStart1_SP_00_FrontOnly"]="_Phase",
+ ["wp05.cMStart1_SP_01"]="_Phase",
+ ["wp05.cMStart1_SP_01_FrontOnly"]="_Phase",
+ ["wp05.cMStart2"]="_Phase",
+ ["wp05.cMStart3"]="_Phase",
+ ["wp05.cNewAddBoostMClose.2.54"]="_Phase",
+ ["wp05.cNewAddBoostMSlash.2.52"]="",
+ ["wp05.cNewAddBoostMStartAttack00_01.2.51"]="_Phase",
+ ["wp05.cNewAddMStartAttack00_01"]="",
+ ["wp05.cNewAddMStartBase"]="",
+ ["wp05.cNewSoundAttack"]="",
+ ["wp05.cRightAttack"]="",
+ ["wp05.cShortAttack00"]="",
+ ["wp05.cShortAttack00_11"]="",
+ ["wp05.cShortAttack01"]="",
+ ["wp05.cSmash"]="_Phase",
+ ["wp05.cSpHeal"]="",
+ ["wp05.cSpParrySoundAttack"]="_Phase",
+ ["wp05.cSpPenetrateSoundAttack"]="",
+ ["wp05.cStrongAttack"]="",
+ ["wp05.cWallDashToAttack.2.12"]="_Phase",
+ ["wp06.cAimAttack"]="",
+ ["wp06.cAimAttackHitPush"]="_Phase",
+ ["wp06.cBoostAction"]="_Phase",
+ ["wp06.cBoostActionAttack"]="",
+ ["wp06.cBoostFinishStingerCharge.2.100"]="",
+ ["wp06.cCounterAttack"]="",
+ ["wp06.cFinishCounterStinger"]="",
+ ["wp06.cFinishCounterToGuardPoint_High_Guard"]="_Phase",
+ ["wp06.cFinishCounterToGuardPoint_Middle_Stab"]="_Phase",
+ ["wp06.cFinishCounterToGuardPoint_Middle_StabUp"]="_Phase",
+ ["wp06.cFinishCounterToGuardPoint_Small_Stab"]="_Phase",
+ ["wp06.cFinishCounterToGuardPoint_Small_StabUp"]="_Phase",
+ ["wp06.cFinishStinger"]="_Phase",
+ ["wp06.cFinishStingerCharge01"]="_Phase",
+ ["wp06.cFinishStingerChargeSP_01"]="_Phase",
+ ["wp06.cFullSwing1"]="",
+ ["wp06.cFullSwing2"]="",
+ ["wp06.cFullSwing3"]="",
+ ["wp06.cGuardDashBackToDan1.2.56"]="multi",
+ ["wp06.cGuardDashBackToDan2.2.60"]="multi",
+ ["wp06.cGuardDashBackToDan3.2.64"]="multi",
+ ["wp06.cGuardDashFrontToDan1.2.55"]="multi",
+ ["wp06.cGuardDashFrontToDan2.2.59"]="multi",
+ ["wp06.cGuardDashFrontToDan3.2.63"]="multi",
+ ["wp06.cGuardDashLeftToDan1.2.58"]="multi",
+ ["wp06.cGuardDashLeftToDan2.2.62"]="multi",
+ ["wp06.cGuardDashLeftToDan3.2.66"]="multi",
+ ["wp06.cGuardDashRightToDan1.2.57"]="multi",
+ ["wp06.cGuardDashRightToDan2.2.61"]="multi",
+ ["wp06.cGuardDashRightToDan3.2.65"]="multi",
+ ["wp06.cJumpStab"]="_Phase",
+ ["wp06.cJumpStabLandStab"]="_Phase",
+ ["wp06.cLandingToRush"]="",
+ ["wp06.cParryCloseMove.2.96"]="_Phase",
+ ["wp06.cParryCloseStrongStab"]="",
+ ["wp06.cRush"]="_Phase",
+ ["wp06.cRushJumpStab"]="_Phase",
+ ["wp06.cRushLoopToGuardLoop"]="",
+ ["wp06.cRushReadyAir"]="_Phase",
+ ["wp06.cRushRecoil"]="",
+ ["wp06.cRushStepLeft"]="",
+ ["wp06.cRushStepRight"]="",
+ ["wp06.cRushToJump"]="_Phase",
+ ["wp06.cRushToJumpFall"]="_Phase",
+ ["wp06.cRushToSliding"]="_Phase",
+ ["wp06.cRushToStepUp1"]="_HorizontalPhase",
+ ["wp06.cRushToStepUp2"]="_HorizontalPhase",
+ ["wp06.cRushToStepUp3"]="_HorizontalPhase",
+ ["wp06.cRushToTurn"]="",
+ ["wp06.cRushToTurnStab"]="",
+ ["wp06.cSlidingToStinger"]="",
+ ["wp06.cSlidingToStrongStinger"]="",
+ ["wp06.cSlopeRushStart"]="",
+ ["wp06.cStab1"]="",
+ ["wp06.cStab2"]="",
+ ["wp06.cStab3"]="",
+ ["wp06.cStabUp1"]="",
+ ["wp06.cStabUp2"]="",
+ ["wp06.cStabUp3"]="",
+ ["wp06.cStinger"]="",
+ ["wp06.cStrongCounterAttack"]="",
+ ["wp06.cStrongStab.2.69"]="",
+ ["wp06.cStrongStab.2.82"]="",
+ ["wp06.cStrongStab1"]="",
+ ["wp06.cStrongStinger"]="",
+ ["wp06.cSuperGuardLoop"]="_Phase",
+ ["wp06.cSuperGuardStart"]="",
+ ["wp06.cSuperGuardToChargeStab"]="",
+ ["wp06.cSuperStrongCounterAttack"]="",
+ ["wp06.cSuperStrongCounterAttack_Ex"]="",
+ ["wp06.cWallDashToFallStab"]="_Phase",
+ ["wp06.cWpSlidingSpOnToGardLoop"]="",
+ ["wp07.cBlockFinishChaseMoveSlash.2.6"]="",
+ ["wp07.cBoostActionFinishParryJumpAttack.2.82"]="_Phase",
+ ["wp07.cBoostActionFinishStab.2.77"]="",
+ ["wp07.cBoostDoubleSwing.2.94"]="_Phase",
+ ["wp07.cBulletFire"]="",
+ ["wp07.cBulletFireReload"]="",
+ ["wp07.cChargeShoot"]="",
+ ["wp07.cChargeShootFrontUp"]="",
+ ["wp07.cChargeShootUp"]="",
+ ["wp07.cDashSlash"]="",
+ ["wp07.cFullBurst"]="",
+ ["wp07.cGuardStab1"]="",
+ ["wp07.cGuardStab2"]="",
+ ["wp07.cGuardStab3"]="",
+ ["wp07.cJumpFullBurst.2.54"]="_Phase",
+ ["wp07.cJumpSlash"]="_Phase",
+ ["wp07.cJumpStab"]="_Phase",
+ ["wp07.cMoveSlashF"]="",
+ ["wp07.cMoveSlashL"]="",
+ ["wp07.cMoveSlashR"]="",
+ ["wp07.cNoAmmoReload.2.41"]="",
+ ["wp07.cNoAmmoReload.2.42"]="",
+ ["wp07.cNoAmmoReload.2.43"]="",
+ ["wp07.cNoAmmoReload.2.44"]="",
+ ["wp07.cPileStab"]="",
+ ["wp07.cQuickReload.2.46"]="",
+ ["wp07.cQuickReload.2.47"]="",
+ ["wp07.cQuickReload.2.48"]="",
+ ["wp07.cQuickReload.2.49"]="",
+ ["wp07.cRyuugekiStart"]="",
+ ["wp07.cShoot"]="_Phase",
+ ["wp07.cShootChargeAim.2.90"]="multi",
+ ["wp07.cShootFrontUp"]="_Phase",
+ ["wp07.cShootOnlyFrontMove"]="_Phase",
+ ["wp07.cShootUp"]="_Phase",
+ ["wp07.cStab1"]="",
+ ["wp07.cStab2"]="",
+ ["wp07.cStab3"]="",
+ ["wp07.cSwing"]="",
+ ["wp07.cUpperSlash"]="",
+ ["wp07.cVerticalSlash"]="",
+ ["wp07.cWallDashToFallStab.2.57"]="_Phase",
+ ["wp08.cAxeBackSlash"]="",
+ ["wp08.cAxeBoostSwitchFollowAttack"]="",
+ ["wp08.cAxeDashSlash"]="",
+ ["wp08.cAxeDashStab"]="",
+ ["wp08.cAxeDempsey"]="",
+ ["wp08.cAxeDempseyExSlash"]="_Phase",
+ ["wp08.cAxeDempseyFinish"]="",
+ ["wp08.cAxeJumpSlash"]="_Phase",
+ ["wp08.cAxeParryCloseMove"]="_Phase",
+ ["wp08.cAxeParryFinishSlash"]="",
+ ["wp08.cAxeParryFinishSlashToSword"]="",
+ ["wp08.cAxeRecoverySlash"]="",
+ ["wp08.cAxeSSlash"]="",
+ ["wp08.cAxeStepUpToSlash"]="",
+ ["wp08.cAxeToSwordDoubleSlash"]="",
+ ["wp08.cAxeToSwordVSlash"]="",
+ ["wp08.cAxeToSwordVSlashMove"]="_Phase",
+ ["wp08.cAxeUSlash"]="",
+ ["wp08.cAxeVSlash"]="",
+ ["wp08.cAxeWallDashAttack.2.71"]="_Phase",
+ ["wp08.cBoostAction"]="",
+ ["wp08.cBoostAction0Attack.2.87"]="",
+ ["wp08.cBoostAction1.1.176"]="_Phase",
+ ["wp08.cBoostDischargeFollowFinish.2.88"]="_Phase",
+ ["wp08.cSwordBoostDischargeStab.2.92"]="",
+ ["wp08.cSwordBoostDischargeStab.2.93"]="",
+ ["wp08.cSwordBoostSwitchFollowAttack"]="",
+ ["wp08.cSwordCounterSlash"]="",
+ ["wp08.cSwordCounterSlashSuccess"]="",
+ ["wp08.cSwordDischargeStab"]="",
+ ["wp08.cSwordDischargeStabShort"]="",
+ ["wp08.cSwordDoubleSlash"]="",
+ ["wp08.cSwordJumpDischargeStab"]="_Phase",
+ ["wp08.cSwordJumpSlash"]="_Phase",
+ ["wp08.cSwordSpinSlash"]="",
+ ["wp08.cSwordStepUpToSlash"]="_Phase",
+ ["wp08.cSwordToAxeBackSlash"]="",
+ ["wp08.cSwordToAxeDoubleSlash"]="",
+ ["wp08.cSwordToAxeForwardSlash"]="",
+ ["wp08.cSwordToAxeForwardVSlash"]="_Phase",
+ ["wp08.cSwordToAxeSSlash"]="",
+ ["wp08.cSwordToAxeStepUpToSlash"]="_Phase",
+ ["wp08.cSwordUSlashLeft"]="",
+ ["wp08.cSwordUSlashRight"]="",
+ ["wp08.cSwordVSlash"]="",
+ ["wp08.cSwordVSlashNoMove"]="",
+ ["wp08.cSwordWallDashAttack.2.72"]="_Phase",
+ ["wp09.cAxeAimSlash"]="",
+ ["wp09.cAxeAttributeSlash1"]="",
+ ["wp09.cAxeAttributeSlash1Front"]="",
+ ["wp09.cAxeAttributeSlash2"]="",
+ ["wp09.cAxeBackSlash"]="",
+ ["wp09.cAxeDSlash"]="",
+ ["wp09.cAxeDischargeCancelToSwordAttack"]="",
+ ["wp09.cAxeDischargeSlash"]="_Phase",
+ ["wp09.cAxeDischargeSlash2"]="",
+ ["wp09.cAxeDischargeSlash2Start"]="",
+ ["wp09.cAxeDischargeStart.2.35"]="",
+ ["wp09.cAxeDischargeStart.2.39"]="",
+ ["wp09.cAxeEnhanceAttack"]="",
+ ["wp09.cAxeFinishDischargeSlash"]="_Phase",
+ ["wp09.cAxeJumpSlash"]="_Phase",
+ ["wp09.cAxeLeftSlash"]="",
+ ["wp09.cAxeRightSlash"]="",
+ ["wp09.cAxeSSlash"]="",
+ ["wp09.cAxeSuperDischargeSlash"]="",
+ ["wp09.cAxeUSlash"]="",
+ ["wp09.cAxeVSlash"]="",
+ ["wp09.cAxeWallDashAttack.2.51"]="_Phase",
+ ["wp09.cBoostAxeActionGuardSuccess"]="",
+ ["wp09.cBoostSuperDischargeSlash"]="_Phase",
+ ["wp09.cBoostSuperDischargeSlashMove"]="_Phase",
+ ["wp09.cBoostSwordEnergySlash"]="",
+ ["wp09.cBoostSwordEnergySlashCharge"]="_Phase",
+ ["wp09.cBoostSwordEnergySlashNoCharge"]="",
+ ["wp09.cChangeAxeToSwordAttack"]="",
+ ["wp09.cChangeSwordToAxeAttack"]="_Phase",
+ ["wp09.cSlidingSlash"]="_Phase",
+ ["wp09.cSwordAimSlash"]="",
+ ["wp09.cSwordDashSlash"]="",
+ ["wp09.cSwordDoubleSlash"]="",
+ ["wp09.cSwordDoubleSlashCharge"]="_Phase",
+ ["wp09.cSwordDoubleSlashFail"]="",
+ ["wp09.cSwordEnergyCharge"]="",
+ ["wp09.cSwordEnergyChargeFail"]="_Phase",
+ ["wp09.cSwordEnergySlash"]="",
+ ["wp09.cSwordEnergySlashCharge"]="_Phase",
+ ["wp09.cSwordEnhanceShiled"]="",
+ ["wp09.cSwordJumpSlash"]="_Phase",
+ ["wp09.cSwordMoveSlash"]="",
+ ["wp09.cSwordRoundSlash"]="",
+ ["wp09.cSwordShieldAttack"]="",
+ ["wp09.cSwordSlash1"]="",
+ ["wp09.cSwordSlash2"]="",
+ ["wp09.cSwordWallDashAttack.2.50"]="_Phase",
+ ["wp10.cBatonBSlash"]="",
+ ["wp10.cBatonFSlash"]="",
+ ["wp10.cBatonFinish"]="",
+ ["wp10.cBatonJHoldAttack"]="_Phase",
+ ["wp10.cBatonMarking"]="",
+ ["wp10.cBatonMarkingAir"]="_Phase",
+ ["wp10.cBatonMarkingAirLanding"]="",
+ ["wp10.cBatonMarkingBack"]="",
+ ["wp10.cBatonMarkingFront"]="",
+ ["wp10.cBatonMarkingLeft"]="",
+ ["wp10.cBatonMarkingRight"]="",
+ ["wp10.cBatonMarkingSecond"]="",
+ ["wp10.cBatonMoveAttack.2.17"]="",
+ ["wp10.cBatonMoveAttack.2.18"]="",
+ ["wp10.cBatonMoveAttack2.2.19"]="",
+ ["wp10.cBatonMoveAttack2.2.20"]="",
+ ["wp10.cBatonMoveAttackNoCombo.2.15"]="",
+ ["wp10.cBatonMoveAttackNoCombo.2.16"]="",
+ ["wp10.cBatonSSlash"]="",
+ ["wp10.cBatonSSlashSuper"]="",
+ ["wp10.cBatonSpinSlashSuper"]="",
+ ["wp10.cBatonUSlash"]="",
+ ["wp10.cBatonUSlashSuper"]="",
+ ["wp10.cBatonUpSlashSuper"]="_Phase",
+ ["wp10.cBatonVSlash"]="",
+ ["wp10.cBatonVSlashSuper"]="",
+ ["wp10.cBatonWSlash"]="",
+ ["wp10.cBatonWSlashSuper"]="_Phase",
+ ["wp10.cBoostBatonSpinSlashSuper"]="",
+ ["wp10.cBoostHoldAttackSecondHalf"]="",
+ ["wp10.cBoostHoldAttackSuperSecondHalf"]="",
+ ["wp10.cBoostInsectAttackPenetrate.2.64"]="",
+ ["wp10.cBoostInsectAttackPenetrateShoot.2.65"]="",
+ ["wp10.cExNeutralTriAttack"]="",
+ ["wp10.cGunShot.2.29"]="_Phase",
+ ["wp10.cGunShotAim.2.28"]="_Phase",
+ ["wp10.cGunShotAir.2.30"]="_Phase",
+ ["wp10.cHoldAttack"]="",
+ ["wp10.cHoldAttackSuper"]="",
+ ["wp10.cSelfJumpNoCombo"]="_Phase",
+ ["wp10.cWallDashToFallSlash.2.42"]="_Phase",
+ ["wp10.cWallGrabToJump.2.41"]="_Phase",
+ ["wp11.cBoostAction.1.175"]="",
+ ["wp11.cBoostActionShot.2.49"]="",
+ ["wp11.cBoostActionShotToIdleCharge.2.51"]="multi",
+ ["wp11.cChargeRun.2.14"]="_Phase",
+ ["wp11.cChargeStep"]="",
+ ["wp11.cChargeStepBack.2.10"]="",
+ ["wp11.cChargeStepFall.2.36"]="_Phase",
+ ["wp11.cChargeStepFront.2.9"]="",
+ ["wp11.cChargeStepLeft.2.11"]="",
+ ["wp11.cChargeStepRight.2.12"]="",
+ ["wp11.cChargeStepUp0.2.39"]="_HorizontalPhase",
+ ["wp11.cChargeStepUp1.2.40"]="_HorizontalPhase",
+ ["wp11.cDashClimbShot.2.34"]="_Phase",
+ ["wp11.cJumpCharge"]="_Phase",
+ ["wp11.cJumpSlash"]="_Phase",
+ ["wp11.cKyokushaAimLoop.2.18"]="multi",
+ ["wp11.cMultiLockonLoop.2.29"]="multi",
+ ["wp11.cQuickShot.2.0"]="",
+ ["wp11.cStepTwihShot.2.50"]="",
+ ["wp12.cBoostActionShot.2.57"]="",
+ ["wp12.cDragonFall.2.60"]="_Phase",
+ ["wp12.cEnergyGrenadeCharge.2.32"]="_Phase",
+ ["wp12.cJumpAttack.2.44"]="_Phase",
+ ["wp12.cJustGuardStepBack.2.14"]="",
+ ["wp12.cJustGuardStepFront.2.13"]="",
+ ["wp12.cJustGuardStepLeft.2.15"]="",
+ ["wp12.cJustGuardStepRight.2.16"]="",
+ ["wp12.cParryShotCharge.2.29"]="_Phase",
+ ["wp12.cShootHighFly"]="_Phase",
+ ["wp12.cShootMiddleFly"]="_Phase",
+ ["wp12.cShootTripleFly"]="_Phase",
+ ["wp12.cWallDashAttackJump.2.50"]="_Phase",
+ ["wp12.cWeakPointSnipeCharge.2.25"]="_Phase",
+ ["wp13.cBoostDashMove.2.66"]="",
+ ["wp13.cBoostDashShoot.2.67"]="",
+ ["wp13.cBoostDashSlidingBack.2.69"]="",
+ ["wp13.cBoostDashSlidingFront.2.68"]="",
+ ["wp13.cBoostDashSlidingLeft.2.70"]="",
+ ["wp13.cBoostDashSlidingRight.2.71"]="",
+ ["wp13.cBoostKickUpShoot.2.77"]="_Phase",
+ ["wp13.cBoostKickUpShootLanding.2.79"]="",
+ ["wp13.cDragonFall.2.86"]="_Phase",
+ ["wp13.cJumpAttack.2.61"]="_Phase",
+ ["wp13.cShootHighFly"]="_Phase",
+ ["wp13.cShootMiddleFly"]="_Phase",
+ ["wp13.cShootRapidFly"]="_Phase",
+ ["wp13.cShootRapidVariableHeavy.2.14"]="_Phase",
+ ["wp13.cShootRapidVariableLight.2.12"]="_Phase",
+ ["wp13.cShootRapidVariableMiddle.2.13"]="_Phase",
+ ["wp13.cShootWeakPointShotFry"]="_Phase",
+ ["wp13.cWallDashAttackJump.2.64"]="_Phase",
+} or {
+ ["wp00.cCharge"]="",
+ ["wp00.cCloseSlash"]="",
+ ["wp00.cGuardLaserMoveF"]="",
+ ["wp00.cGuardLaserMoveL"]="",
+ ["wp00.cGuardLaserMoveR"]="",
+ ["wp00.cKick"]="",
+ ["wp00.cParryCharge"]="",
+ ["wp00.cParrySlash"]="",
+ ["wp00.cParrySlashForward"]="",
+ ["wp00.cSideSlash.2.19"]="",
+ ["wp00.cSideSlash.2.2"]="",
+ ["wp00.cSlidingSlash2"]="",
+ ["wp00.cSpiritCharge"]="",
+ ["wp00.cSpiritSideSlash"]="",
+ ["wp00.cSpiritVerticalSlash"]="",
+ ["wp00.cSpiritVerticalSlash2"]="",
+ ["wp00.cStrike"]="",
+ ["wp00.cStrongCharge"]="",
+ ["wp00.cStrongSideSlash"]="",
+ ["wp00.cStrongVerticalSlash"]="",
+ ["wp00.cTackle.2.15"]="",
+ ["wp00.cTackle.2.17"]="",
+ ["wp00.cUpSlash.2.20"]="",
+ ["wp00.cUpSlash.2.4"]="",
+ ["wp00.cVerticalFly"]="",
+ ["wp00.cVerticalSlash"]="",
+ ["wp01.cAimComboStart"]="",
+ ["wp01.cAimComboStartFly"]="",
+ ["wp01.cBackStepCharge"]="",
+ ["wp01.cChargeSlash"]="",
+ ["wp01.cDashSlash"]="",
+ ["wp01.cFallBash"]="",
+ ["wp01.cFallStab"]="",
+ ["wp01.cFinishSlash.2.6"]="",
+ ["wp01.cFinishSlash.2.8"]="",
+ ["wp01.cFinishSlashAttack"]="",
+ ["wp01.cFinishSlashComboLast"]="",
+ ["wp01.cGuardSlash"]="",
+ ["wp01.cHorizontalSlash"]="",
+ ["wp01.cJustGuardSlash"]="",
+ ["wp01.cJustRushCombo0"]="",
+ ["wp01.cJustRushCombo1"]="",
+ ["wp01.cJustRushCombo2"]="",
+ ["wp01.cJustRushStart"]="",
+ ["wp01.cShieldBash1"]="",
+ ["wp01.cShieldBash2"]="",
+ ["wp01.cShieldBash3"]="",
+ ["wp01.cSlash1"]="",
+ ["wp01.cSlash2"]="",
+ ["wp01.cSlash3"]="",
+ ["wp01.cSlidingSlash"]="",
+ ["wp01.cSpinSlash"]="",
+ ["wp01.cSpinSlash2"]="",
+ ["wp01.cSpinUpperSlash"]="",
+ ["wp01.cStepSlash.2.3"]="",
+ ["wp01.cStepSlash.2.4"]="",
+ ["wp01.cTechnicalGuardMove.2.53"]="",
+ ["wp01.cUpperSlash.2.11"]="",
+ ["wp01.cUpperSlash.2.19"]="",
+ ["wp01.cVerticalSlash"]="",
+ ["wp01.cWallDashToFallStab.2.34"]="",
+ ["wp02.cAimAttackDrill.2.24"]="",
+ ["wp02.cAirKijinOff"]="",
+ ["wp02.cAirKijinOn"]="",
+ ["wp02.cAirSpin"]="",
+ ["wp02.cAirSpinFinish.2.30"]="",
+ ["wp02.cConstSpin.2.32"]="",
+ ["wp02.cJumpSlash"]="",
+ ["wp02.cKijinChain1"]="",
+ ["wp02.cKijinChain1NoCombo"]="",
+ ["wp02.cKijinChain2"]="",
+ ["wp02.cKijinMoveSlashL"]="",
+ ["wp02.cKijinMoveSlashR"]="",
+ ["wp02.cKijinReverseSlash"]="",
+ ["wp02.cKijinRush.2.12"]="",
+ ["wp02.cKijinSixTimeSlash"]="",
+ ["wp02.cKijinSlidingSlash"]="",
+ ["wp02.cKijinSpinSlash"]="",
+ ["wp02.cKijinTwiceSlash"]="",
+ ["wp02.cKijinTwiceSpinSlash"]="",
+ ["wp02.cKijinUpperSlash"]="",
+ ["wp02.cMoveKijinOn"]="",
+ ["wp02.cRanbu1"]="",
+ ["wp02.cRanbu2"]="",
+ ["wp02.cRanbu3"]="",
+ ["wp02.cSlidingSlash"]="",
+ ["wp02.cSpinSlash"]="",
+ ["wp02.cSweepSlash"]="",
+ ["wp02.cSweepSlashNoCombo"]="",
+ ["wp02.cTwiceSlash"]="",
+ ["wp02.cTwiceSlashReverse"]="",
+ ["wp02.cUpperSlash"]="",
+ ["wp02.cWallDashToFallSlash.2.59"]="",
+ ["wp02.cWheelSlash"]="",
+ ["wp03.cBackSlash"]="",
+ ["wp03.cIaiSlash"]="",
+ ["wp03.cIaiWpOff"]="",
+ ["wp03.cJumpSlash"]="",
+ ["wp03.cKabutowariRunUpJump.2.19"]="",
+ ["wp03.cKabutowariSlash"]="",
+ ["wp03.cKijinCharge"]="",
+ ["wp03.cKijinJumpSlash1"]="",
+ ["wp03.cKijinJumpSlash2"]="",
+ ["wp03.cKijinJumpSlash3"]="",
+ ["wp03.cKijinSlash1"]="",
+ ["wp03.cKijinSlash1NoCombo"]="",
+ ["wp03.cKijinSlash2"]="",
+ ["wp03.cKijinSlash3"]="",
+ ["wp03.cKijinSlashFront"]="",
+ ["wp03.cKijinSlashRound"]="",
+ ["wp03.cKijinStub"]="",
+ ["wp03.cLeftStepSlash"]="",
+ ["wp03.cMikiriSlash"]="",
+ ["wp03.cRedKijinSlashFinal"]="",
+ ["wp03.cRightStepSlash"]="",
+ ["wp03.cSlash1"]="",
+ ["wp03.cSlash1NoCombo"]="",
+ ["wp03.cSlash2"]="",
+ ["wp03.cSlash3"]="",
+ ["wp03.cStub"]="",
+ ["wp03.cUSlash"]="",
+ ["wp04.cAimHitSlashAround.2.2"]="",
+ ["wp04.cBounce1"]="",
+ ["wp04.cBounce2"]="",
+ ["wp04.cBounce3"]="",
+ ["wp04.cBounce4"]="",
+ ["wp04.cBounceAttack1"]="",
+ ["wp04.cBounceAttack2"]="",
+ ["wp04.cBounceAttack3"]="",
+ ["wp04.cBounceAttack4"]="",
+ ["wp04.cBounceFinish"]="",
+ ["wp04.cBuffCharge1Swing2"]="",
+ ["wp04.cBuffCharge2Swing"]="",
+ ["wp04.cBuffCharge3Lash"]="",
+ ["wp04.cCharge1Swing1"]="",
+ ["wp04.cCharge1Swing2"]="",
+ ["wp04.cCharge2Swing"]="",
+ ["wp04.cCharge3Lash"]="",
+ ["wp04.cCharge3Spin"]="",
+ ["wp04.cCharge3SpinAttack1"]="",
+ ["wp04.cCharge3SpinAttack2"]="",
+ ["wp04.cCharge3SpinFinish"]="",
+ ["wp04.cChargeGurad.2.80"]="",
+ ["wp04.cChargeLoop.2.19"]="",
+ ["wp04.cChargeStart"]="",
+ ["wp04.cFullSwing"]="",
+ ["wp04.cFullSwingCharge"]="",
+ ["wp04.cJumpChargeFall"]="",
+ ["wp04.cJumpChargeSwingLv1"]="",
+ ["wp04.cJumpChargeSwingLv2"]="",
+ ["wp04.cJumpChargeSwingLv3"]="",
+ ["wp04.cJumpSwing"]="",
+ ["wp04.cSSwing"]="",
+ ["wp04.cSuperChargeStartToLoop.2.76"]="",
+ ["wp04.cVSwing1"]="",
+ ["wp04.cVSwing2"]="",
+ ["wp04.cVSwingMoveBack"]="",
+ ["wp04.cVSwingMoveFront"]="",
+ ["wp04.cVSwingMoveLeft"]="",
+ ["wp04.cVSwingMoveRight"]="",
+ ["wp04.cWpOnSwing1"]="",
+ ["wp04.cWpOnSwing2"]="",
+ ["wp05.cAimStub"]="",
+ ["wp05.cBackAttack"]="",
+ ["wp05.cComboStrongAttack"]="",
+ ["wp05.cFrontAttack"]="",
+ ["wp05.cJumpMStart"]="",
+ ["wp05.cJumpSwing"]="",
+ ["wp05.cJumpSwing_00_01"]="",
+ ["wp05.cJumpSwing_01"]="",
+ ["wp05.cLeftAttack"]="",
+ ["wp05.cMMove.2.36"]="",
+ ["wp05.cMStart1"]="",
+ ["wp05.cMStart1FrontOnly"]="",
+ ["wp05.cMStart1_SP_00"]="",
+ ["wp05.cMStart1_SP_00_FrontOnly"]="",
+ ["wp05.cMStart1_SP_01"]="",
+ ["wp05.cMStart1_SP_01_FrontOnly"]="",
+ ["wp05.cMStart2"]="",
+ ["wp05.cMStart3"]="",
+ ["wp05.cNewAddMStartAttack00_01"]="",
+ ["wp05.cNewAddMStartBase"]="",
+ ["wp05.cNewSoundAttack"]="",
+ ["wp05.cRightAttack"]="",
+ ["wp05.cShortAttack00"]="",
+ ["wp05.cShortAttack00_11"]="",
+ ["wp05.cShortAttack01"]="",
+ ["wp05.cSmash"]="",
+ ["wp05.cSpHeal"]="",
+ ["wp05.cSpParrySoundAttack"]="",
+ ["wp05.cSpPenetrateSoundAttack"]="",
+ ["wp05.cStrongAttack"]="",
+ ["wp05.cWallDashToAttack.2.12"]="",
+ ["wp06.cAimAttack"]="",
+ ["wp06.cAimAttackHitPush"]="",
+ ["wp06.cCounterAttack"]="",
+ ["wp06.cFinishCounterStinger"]="",
+ ["wp06.cFinishCounterToGuardPoint_High_Guard"]="",
+ ["wp06.cFinishCounterToGuardPoint_Middle_Stab"]="",
+ ["wp06.cFinishCounterToGuardPoint_Middle_StabUp"]="",
+ ["wp06.cFinishCounterToGuardPoint_Small_Stab"]="",
+ ["wp06.cFinishCounterToGuardPoint_Small_StabUp"]="",
+ ["wp06.cFinishStinger"]="",
+ ["wp06.cFinishStingerCharge01"]="",
+ ["wp06.cFinishStingerChargeSP_01"]="",
+ ["wp06.cFullSwing1"]="",
+ ["wp06.cFullSwing2"]="",
+ ["wp06.cFullSwing3"]="",
+ ["wp06.cJumpStab"]="",
+ ["wp06.cJumpStabLandStab"]="",
+ ["wp06.cLandingToRush"]="",
+ ["wp06.cRush"]="",
+ ["wp06.cRushJumpStab"]="",
+ ["wp06.cRushLoopToGuardLoop"]="",
+ ["wp06.cRushReadyAir"]="",
+ ["wp06.cRushRecoil"]="",
+ ["wp06.cRushStepLeft"]="",
+ ["wp06.cRushStepRight"]="",
+ ["wp06.cRushToJump"]="",
+ ["wp06.cRushToJumpFall"]="",
+ ["wp06.cRushToSliding"]="",
+ ["wp06.cRushToStepUp1"]="",
+ ["wp06.cRushToStepUp2"]="",
+ ["wp06.cRushToStepUp3"]="",
+ ["wp06.cRushToTurn"]="",
+ ["wp06.cRushToTurnStab"]="",
+ ["wp06.cSlidingToStinger"]="",
+ ["wp06.cSlidingToStrongStinger"]="",
+ ["wp06.cSlopeRushStart"]="",
+ ["wp06.cStab1"]="",
+ ["wp06.cStab2"]="",
+ ["wp06.cStab3"]="",
+ ["wp06.cStabUp1"]="",
+ ["wp06.cStabUp2"]="",
+ ["wp06.cStabUp3"]="",
+ ["wp06.cStinger"]="",
+ ["wp06.cStrongCounterAttack"]="",
+ ["wp06.cStrongStab.2.69"]="",
+ ["wp06.cStrongStab.2.82"]="",
+ ["wp06.cStrongStab1"]="",
+ ["wp06.cStrongStinger"]="",
+ ["wp06.cSuperGuardLoop"]="",
+ ["wp06.cSuperGuardStart"]="",
+ ["wp06.cSuperGuardToChargeStab"]="",
+ ["wp06.cSuperStrongCounterAttack"]="",
+ ["wp06.cSuperStrongCounterAttack_Ex"]="",
+ ["wp06.cWallDashToFallStab"]="",
+ ["wp06.cWpSlidingSpOnToGardLoop"]="",
+ ["wp07.cBulletFire"]="",
+ ["wp07.cBulletFireReload"]="",
+ ["wp07.cChargeShoot"]="",
+ ["wp07.cChargeShootFrontUp"]="",
+ ["wp07.cChargeShootUp"]="",
+ ["wp07.cDashSlash"]="",
+ ["wp07.cFullBurst"]="",
+ ["wp07.cGuardStab1"]="",
+ ["wp07.cGuardStab2"]="",
+ ["wp07.cGuardStab3"]="",
+ ["wp07.cJumpFullBurst.2.53"]="",
+ ["wp07.cJumpSlash"]="",
+ ["wp07.cJumpStab"]="",
+ ["wp07.cMoveSlashF"]="",
+ ["wp07.cMoveSlashL"]="",
+ ["wp07.cMoveSlashR"]="",
+ ["wp07.cNoAmmoReload.2.40"]="",
+ ["wp07.cNoAmmoReload.2.41"]="",
+ ["wp07.cNoAmmoReload.2.42"]="",
+ ["wp07.cNoAmmoReload.2.43"]="",
+ ["wp07.cPileStab"]="",
+ ["wp07.cQuickReload.2.45"]="",
+ ["wp07.cQuickReload.2.46"]="",
+ ["wp07.cQuickReload.2.47"]="",
+ ["wp07.cQuickReload.2.48"]="",
+ ["wp07.cRyuugekiStart"]="",
+ ["wp07.cShoot"]="",
+ ["wp07.cShootFrontUp"]="",
+ ["wp07.cShootOnlyFrontMove"]="",
+ ["wp07.cShootUp"]="",
+ ["wp07.cStab1"]="",
+ ["wp07.cStab2"]="",
+ ["wp07.cStab3"]="",
+ ["wp07.cSwing"]="",
+ ["wp07.cUpperSlash"]="",
+ ["wp07.cVerticalSlash"]="",
+ ["wp07.cWallDashToFallStab.2.56"]="",
+ ["wp08.cAxeBackSlash"]="",
+ ["wp08.cAxeDashSlash"]="",
+ ["wp08.cAxeDashStab"]="",
+ ["wp08.cAxeDempsey"]="",
+ ["wp08.cAxeDempseyExSlash"]="",
+ ["wp08.cAxeDempseyFinish"]="",
+ ["wp08.cAxeJumpSlash"]="",
+ ["wp08.cAxeParryCloseMove"]="",
+ ["wp08.cAxeParryFinishSlash"]="",
+ ["wp08.cAxeParryFinishSlashToSword"]="",
+ ["wp08.cAxeRecoverySlash"]="",
+ ["wp08.cAxeSSlash"]="",
+ ["wp08.cAxeStepUpToSlash"]="",
+ ["wp08.cAxeToSwordDoubleSlash"]="",
+ ["wp08.cAxeToSwordVSlash"]="",
+ ["wp08.cAxeToSwordVSlashMove"]="",
+ ["wp08.cAxeUSlash"]="",
+ ["wp08.cAxeVSlash"]="",
+ ["wp08.cAxeWallDashAttack.2.70"]="",
+ ["wp08.cSwordCounterSlash"]="",
+ ["wp08.cSwordCounterSlashSuccess"]="",
+ ["wp08.cSwordDischargeStab"]="",
+ ["wp08.cSwordDischargeStabShort"]="",
+ ["wp08.cSwordDoubleSlash"]="",
+ ["wp08.cSwordJumpDischargeStab"]="",
+ ["wp08.cSwordJumpSlash"]="",
+ ["wp08.cSwordSpinSlash"]="",
+ ["wp08.cSwordStepUpToSlash"]="",
+ ["wp08.cSwordToAxeBackSlash"]="",
+ ["wp08.cSwordToAxeDoubleSlash"]="",
+ ["wp08.cSwordToAxeForwardSlash"]="",
+ ["wp08.cSwordToAxeForwardVSlash"]="",
+ ["wp08.cSwordToAxeSSlash"]="",
+ ["wp08.cSwordToAxeStepUpToSlash"]="",
+ ["wp08.cSwordUSlashLeft"]="",
+ ["wp08.cSwordUSlashRight"]="",
+ ["wp08.cSwordVSlash"]="",
+ ["wp08.cSwordVSlashNoMove"]="",
+ ["wp09.cAxeAimSlash"]="",
+ ["wp09.cAxeAttributeSlash1"]="",
+ ["wp09.cAxeAttributeSlash1Front"]="",
+ ["wp09.cAxeAttributeSlash2"]="",
+ ["wp09.cAxeBackSlash"]="",
+ ["wp09.cAxeDSlash"]="",
+ ["wp09.cAxeDischargeCancelToSwordAttack"]="",
+ ["wp09.cAxeDischargeSlash"]="",
+ ["wp09.cAxeDischargeSlash2"]="",
+ ["wp09.cAxeDischargeStart.2.35"]="",
+ ["wp09.cAxeDischargeStart.2.39"]="",
+ ["wp09.cAxeEnhanceAttack"]="",
+ ["wp09.cAxeFinishDischargeSlash"]="",
+ ["wp09.cAxeJumpSlash"]="",
+ ["wp09.cAxeLeftSlash"]="",
+ ["wp09.cAxeRightSlash"]="",
+ ["wp09.cAxeSSlash"]="",
+ ["wp09.cAxeSuperDischargeSlash"]="",
+ ["wp09.cAxeUSlash"]="",
+ ["wp09.cAxeVSlash"]="",
+ ["wp09.cChangeAxeToSwordAttack"]="",
+ ["wp09.cChangeSwordToAxeAttack"]="",
+ ["wp09.cSlidingSlash"]="",
+ ["wp09.cSwordAimSlash"]="",
+ ["wp09.cSwordDashSlash"]="",
+ ["wp09.cSwordDoubleSlash"]="",
+ ["wp09.cSwordDoubleSlashCharge"]="",
+ ["wp09.cSwordDoubleSlashFail"]="",
+ ["wp09.cSwordEnergyCharge"]="",
+ ["wp09.cSwordEnergyChargeFail"]="",
+ ["wp09.cSwordEnergySlash"]="",
+ ["wp09.cSwordEnergySlashCharge"]="",
+ ["wp09.cSwordEnhanceShiled"]="",
+ ["wp09.cSwordJumpSlash"]="",
+ ["wp09.cSwordMoveSlash"]="",
+ ["wp09.cSwordRoundSlash"]="",
+ ["wp09.cSwordShieldAttack"]="",
+ ["wp09.cSwordSlash1"]="",
+ ["wp09.cSwordSlash2"]="",
+ ["wp10.cBatonBSlash"]="",
+ ["wp10.cBatonFSlash"]="",
+ ["wp10.cBatonFinish"]="",
+ ["wp10.cBatonMarkingAir"]="",
+ ["wp10.cBatonMarkingAirLanding"]="",
+ ["wp10.cBatonMoveAttack.2.17"]="",
+ ["wp10.cBatonMoveAttack.2.18"]="",
+ ["wp10.cBatonMoveAttack2.2.19"]="",
+ ["wp10.cBatonMoveAttack2.2.20"]="",
+ ["wp10.cBatonMoveAttackNoCombo.2.15"]="",
+ ["wp10.cBatonMoveAttackNoCombo.2.16"]="",
+ ["wp10.cBatonSSlash"]="",
+ ["wp10.cBatonSSlashSuper"]="",
+ ["wp10.cBatonSpinSlashSuper"]="",
+ ["wp10.cBatonUSlash"]="",
+ ["wp10.cBatonUSlashSuper"]="",
+ ["wp10.cBatonUpSlashSuper"]="",
+ ["wp10.cBatonVSlash"]="",
+ ["wp10.cBatonVSlashSuper"]="",
+ ["wp10.cBatonWSlash"]="",
+ ["wp10.cBatonWSlashSuper"]="",
+ ["wp10.cGunShot.2.29"]="",
+ ["wp10.cGunShotAim.2.28"]="",
+ ["wp10.cHoldAttack"]="",
+ ["wp10.cHoldAttackSuper"]="",
+ ["wp10.cSelfJumpNoCombo"]="",
+ ["wp10.cWallDashToFallSlash.2.42"]="",
+ ["wp10.cWallGrabToJump.2.41"]="",
+ ["wp11.cChargeStep"]="",
+ ["wp11.cJumpCharge"]="",
+ ["wp11.cJumpSlash"]="",
+ ["wp11.cQuickShot.2.0"]="",
+ ["wp12.cEnergyGrenadeCharge.2.32"]="",
+ ["wp12.cParryShotCharge.2.29"]="",
+ ["wp12.cShootHighFly"]="",
+ ["wp12.cShootMiddleFly"]="",
+ ["wp12.cShootTripleFly"]="",
+ ["wp13.cShootHighFly"]="",
+ ["wp13.cShootMiddleFly"]="",
+ ["wp13.cShootRapidFly"]="",
+ ["wp13.cShootWeakPointShotFry"]="",
+}
 -- END GENERATED STAGES
 -- Extra stages have no native start-turn callback. Never promote their
 -- combo limits to empirical stick angles or arm an entire action class.
@@ -2432,18 +3398,7 @@ for k,m in pairs(stageRegistry) do
  list[#list+1]={key=k,cat=m[1],idx=m[2],id=m[4]}
  stageSlots[short]=list
 end
--- Moves discovered during a previous opt-in session are matched again against
--- the game-supplied class, guide ID and turn mode before a selection is used.
-for w,r in pairs(catalog.weapons) do
- if type(w)=="string" and w:match("^wp%d%d$") and type(r)=="table" and type(r.actors)=="table" then
-  for k,v in pairs(r.actors) do
-   if type(k)=="string" and k:match("^"..w.."%.c[%w_]+$") and type(v)=="table" and not registry[k]
-      and type(v.mode)=="number" and v.mode>=1 and v.mode<=6 and type(v.id)=="number" then
-     registry[k]={0,0,v.mode,v.id}
-   end
-  end
- end
-end
+-- Cached training results cannot add selectors to this edition.
 local slots={}
 for key,meta in pairs(registry) do
  local short=key:match("^(wp%d%d%.c[%w_]+)%.")
@@ -2476,7 +3431,7 @@ end
 local function localRows(s)
  local r=catalog.weapons[s]
  if type(r)~="table" then r={};catalog.weapons[s]=r end
- for _,k in ipairs({"names","chords","peaks","actors"}) do if type(r[k])~="table" then r[k]={} end end
+ for _,k in ipairs({"names","chords","peaks"}) do if type(r[k])~="table" then r[k]={} end end
  return r
 end
 local msg=sdk.find_type_definition("via.gui.message"):get_method("get(System.Guid)")
@@ -2526,8 +3481,15 @@ local function observe(g)
  end
 end
 
+-- Training only. Keep incomplete attempts too. A large requested angle
+-- that stopped short is useful for comparison but is not an observed reach.
+local trials,changed={schema=1,edition=edition,rows={}},false
 local function save()
- if dirty then json.dump_file(cacheFile,catalog);dirty=false end
+ if changed then
+  local ok,result=pcall(json.dump_file,base..".turn-samples.json",trials)
+  if ok and result~=false then changed=false else issue("samples",result) end
+ end
+ if dirty and json.dump_file(cacheFile,catalog)~=false then dirty=false end
 end
 local function yaw(h)
  local q=h:call("get_GameObject"):call("get_Transform"):call("get_Rotation")
@@ -2535,19 +3497,159 @@ local function yaw(h)
 end
 local function delta(x,y) return math.abs((x-y+180)%360-180) end
 local sample=nil
+local function signedDelta(x,y) return (x-y+180)%360-180 end
+local function storeDegree(w,key,v)
+ if type(v)~="number" or not (v>=0 and v<=180) then return end
+ local r=localRows(w)
+ if type(r.stageDegrees)~="table" then r.stageDegrees={} end
+ if r.stageDegrees[key]~=v then r.stageDegrees[key]=v;dirty=true end
+end
+-- A measured reach is evidence for a lower bound only. Keep normal, focus
+-- and assisted results separate. Never change input to obtain a sample.
+-- Compare an early response only within one motion, one internal phase and
+-- one signed input sector. Interruption, stick drift or a phase change
+-- invalidates the comparison, without changing the normal training trace.
+local function comparisonPose(r)
+ local layers=r.a:call("get_CharaMot"):call("get_Layer")
+ local layer=layers and layers:call("get_Count")>0 and layers:call("get_Item",0)
+ if not layer then return end
+ local clip=layer:call("get_MotionID")
+ local f=layer:call("get_Frame")
+ local field=combatSlots[r.key]
+ if not field or field=="multi" or type(clip)~="number" or clip<0 or type(f)~="number" or f<0 then return end
+ local phase=field=="" and -1 or r.a:get_field(field)
+ if type(phase)~="number" then return end
+ return clip,phase,f
+end
+local function compareTurn(r,target,result)
+ if r.invalid or r.x or r.trace.frames>10 then return end
+ local req=signedDelta(r.to,r.from)
+ if not target or delta(target,r.to)>3 or math.abs(req)<30 or math.abs(req)>175 then r.invalid=true;return end
+ local ok,clip,phase,f=pcall(comparisonPose,r)
+ if not ok or not clip or (r.clip and (clip~=r.clip or phase~=r.phase or f<r.lastFrame)) then r.invalid=true;return end
+ if not r.clip then r.clip,r.phase,r.firstFrame=clip,phase,f end
+ r.lastFrame=f
+ local moved=signedDelta(result,r.from)*(req<0 and -1 or 1)
+ if moved< -3 or moved>math.abs(req)+5 or moved<(r.furthest or 0)-4 then r.invalid=true;return end
+ r.furthest=math.max(moved,r.furthest or 0)
+ if r.trace.frames==10 and f-r.firstFrame>=2 then
+  r.trace.compare={motion=clip,phase=phase,first=math.floor(r.firstFrame+.5),last=math.floor(f+.5),
+   signed=math.floor(req+.5),response=math.floor(moved+.5)}
+ end
+end
+local function startSample(h,a,s,key,d,focus)
+ if not combatSlots[key] then return end
+ local r={h=h,a=a,wp=s,start=frame,key=key,from=yaw(h),to=math.deg(math.atan(d.x,d.z)),
+          focus=focus,kind=focus and (active and active.a==a and "assist" or "focus") or "free"}
+ if key=="wp03.cMikiriSlash" then
+  local p=h:call("get_GameObject"):call("get_Transform"):call("get_Position")
+  r.x,r.z=p.x,p.z
+  -- An equipped but inactive slot can lack a character. Retry while
+  -- actually executing the verified class, without relying on that slot.
+  if a.get_field then
+   local ok,deg=pcall(a.get_field,a,"_MikiriTurnDeg")
+   if ok then storeDegree(s,key,deg) end
+  end
+ end
+ local attempts=trials.rows[key] or {}
+ if #attempts>=24 then table.remove(attempts,1) end
+ r.trace={mode=r.kind,frame=frame,request=math.floor(delta(r.from,r.to)+.5),peak=0,frames=0}
+ attempts[#attempts+1]=r.trace;trials.rows[key]=attempts;changed=true
+ sample=r
+end
+local function reached(r,prefix,value)
+ local n=math.floor(value+1e-5)
+ if not (n>=1 and n<=180) then return end
+ r.trace[prefix.."reached"]=math.max(r.trace[prefix.."reached"] or 0,n);changed=true
+ local t=localRows(r.wp)
+ if type(t.reach)~="table" then t.reach={} end
+ local row=t.reach[r.key]
+ if type(row)~="table" then row={};t.reach[r.key]=row end
+ local k=prefix..r.kind
+ if n>(tonumber(row[k]) or 0) then row[k]=n;dirty=true end
+end
 local function measure(h)
  local r=sample
  if not r then return end
  sample=nil
- -- Record an observed lower bound only if a single ordinary input really
- -- reached its requested direction, before the continuation could start.
- if h~=r.h or frame-r.start~=1 or h:call("get_BaseActionController"):call("get_CurrentAction")~=r.a then return end
+ if not learn or h~=r.h or frame-r.start>(r.x and 300 or 90) or frame<=r.start or
+    h:call("get_BaseActionController"):call("get_CurrentAction")~=r.a then return end
+ local gui=sdk.get_managed_singleton("app.GUIManager")
+ local g=gui and gui:call("get_ActionGuide")
+ if not g or not g._IsTrainingArea or g:call("get_IsPlayerAim")~=r.focus or
+    (r.kind=="assist" and (not active or active.a~=r.a)) then return end
+ local c=r.a:call("get_CommandResult")
+ local down=c and c:call("get_LStickMagnitude")>=.22 and c:call("get_IsEnableInputWorldDir")
+ local d=down and c:call("get_ActionInputWorldDir")
+ local target=d and d.x*d.x+d.z*d.z>=.01 and math.deg(math.atan(d.x,d.z)) or nil
+ if not target and not r.x then return end
  local result=yaw(h)
- local angle=math.floor(delta(result,r.from))
- if angle>0 and delta(result,r.to)<3 then
-  local t=localRows(r.wp).peaks
-  if angle>(tonumber(t[r.key]) or 0) then t[r.key]=angle;dirty=true end
+ local trace=r.trace
+ trace.frames=frame-r.start
+ compareTurn(r,target,result)
+ local peak=r.back and "returnPeak" or "peak"
+ trace[peak]=math.max(trace[peak] or 0,math.floor(delta(result,r.from)+.5))
+ if target then trace.drift=math.max(trace.drift or 0,math.floor(delta(target,r.to)+.5)) end
+ changed=true
+ if r.x and not r.back then
+  -- Foresight starts with reverse travel. Use displacement, not character
+  -- yaw. Only sample the return after travel along the first axis reverses.
+  local p=h:call("get_GameObject"):call("get_Transform"):call("get_Position")
+  local dx,dz=p.x-r.x,p.z-r.z
+  local t=math.rad(r.to)
+  local distance=-(dx*math.sin(t)+dz*math.cos(t))
+  if not r.far or distance>r.far then
+   if distance>.05 and delta(math.deg(math.atan(-dx,-dz)),r.to)<12 then
+    -- Keep following the outbound path until its furthest point.
+    -- Do not clamp the measured axis to the first stick request.
+    r.far,r.pivot=distance,result
+    r.travel=math.deg(math.atan(-dx,-dz))
+    trace.slideAxis=math.floor(delta(r.travel,r.from)+.5)
+   end
+  elseif r.far-distance>.05 then
+   reached(r,"slide",delta(r.from,r.travel))
+   r.back=true;r.from=r.pivot;r.to=target or r.to;r.steady=0
+   trace.reverse=trace.frames
+   if target then trace.returnRequest=math.floor(delta(r.from,target)+.5) end
+  end
+  if not r.back then sample=r;return end
+  trace.returnPeak=math.floor(delta(result,r.from)+.5)
  end
+ -- Continue after reversal when the stick crosses neutral or redirects.
+ -- A moving target restarts the stability check, never the phase origin.
+ if not target then
+  r.steady=0;r.settled=0;r.lastYaw=nil;sample=r;return
+ end
+ if delta(target,r.to)>5 then
+  trace.inputChanged=true
+  if not r.back then return end
+  r.to=target;r.steady=0;r.settled=0;r.lastYaw=nil
+ end
+ local request=delta(r.from,r.to)
+ local angle=delta(result,r.from)
+ if r.back then trace.returnMaxRequest=math.max(trace.returnMaxRequest or 0,math.floor(request+.5)) end
+ local prefix=r.back and "back" or ""
+ if request>=3 and delta(result,r.to)<3 then
+  r.steady=(r.steady or 0)+1
+  if r.steady>=2 then
+   reached(r,prefix,angle)
+   if not r.back and (r.invalid or trace.frames>=10) then return end
+  end
+ else r.steady=0 end
+ -- An oversize input can hit a real stop without reaching the request.
+ -- Require a stable response towards the target for four updates. This
+ -- is only a measured reach, never proof of a hard limit.
+ local towards=signedDelta(result,r.from)*signedDelta(r.to,r.from)>0 or request>177
+ if towards and angle>=3 and request>=angle+3 and delta(result,r.to)<request-2 then
+  if not r.lastYaw or delta(result,r.lastYaw)>.75 then r.lastYaw=result;r.settled=1
+  else r.settled=r.settled+1 end
+  if r.settled==4 then
+   reached(r,prefix,angle)
+   trace[prefix.."plateau"]=math.floor(angle+.5)
+   trace[prefix.."target"]=math.floor(request+.5)
+  end
+ else r.lastYaw=nil;r.settled=0 end
+ sample=r
 end
 local function guide()
  local m=sdk.get_managed_singleton("app.GUIManager")
@@ -2577,7 +3679,7 @@ local function stageEdge(h,s,ctrl)
  if not ids then return end
  local key
  for _,slot in ipairs(ids) do
-  if (learn or seen[slot.key] and (prefs[slot.key] or 0)>0)
+  if (learn and combatSlots[slot.key] or seen[slot.key] and (prefs[slot.key] or 0)>0)
      and ctrl:call("getAction(System.Int32,System.Int32)",slot.cat,slot.idx)==a
      and a:call("get_ActionGuideID")==slot.id then key=slot.key;break end
  end
@@ -2590,18 +3692,18 @@ local function stageEdge(h,s,ctrl)
  if not d or d.x*d.x+d.z*d.z<.01 then return end
  local g=guide()
  if not g then return end
- if not g:call("get_IsPlayerAim") then
-  if learn and g._IsTrainingArea then
-   sample={h=h,a=a,wp=s,start=frame,key=key,from=yaw(h),to=math.deg(math.atan(d.x,d.z))}
-  end
+ local focus=g:call("get_IsPlayerAim")
+ local p=prefs[key]
+ if not focus or not seen[key] or type(p)~="number" or p<=0 or p>100 then
+  if learn and g._IsTrainingArea then guarded("sample",startSample,h,a,s,key,d,focus) end
   return
  end
- local p=prefs[key]
- if not seen[key] or type(p)~="number" or p<=0 or p>100 or not a:call("get_ActionArg") then return end
+ if not a:call("get_ActionArg") then return end
  -- Experimental: one native input-direction request at entry. A declined
  -- request leaves the reticle and the entire continuation untouched.
  if a:call(nativeTurn,.05)~=true or ctrl:call("get_CurrentAction")~=a then return end
  active={h=h,a=a,key=key,pct=p,start=frame,updates=0,trace=g._IsTrainingArea==true,stage=true}
+ if learn and g._IsTrainingArea then guarded("sample",startSample,h,a,s,key,d,true) end
 end
 -- Optional training capture of class-specific fields. Read at most one
 -- previously identified slot per pass after the weapon has stabilized.
@@ -2614,15 +3716,17 @@ local function captureField(ctrl,s)
   row=fieldSlots[fieldIndex];fieldIndex=fieldIndex+1
   if not row then return end
  until row[1]:sub(1,4)==s
- local a=ctrl:call("getAction(System.Int32,System.Int32)",row[2],row[3])
- if not a or actionKey(a,s)~=row[1]:match("^(wp%d%d%.c[%w_]+)") or a:call("get_Chara")~=master then return end
+ -- The local controller owns these slots even before an action runs.
+ -- A dormant action does not necessarily have get_Chara() yet.
+ local list=ctrl._ActionList
+ if not list or list:call("get_Count")<=row[2] then return end
+ local arr=list:call("get_Item",row[2])
+ if not arr or arr:get_size()<=row[3] then return end
+ local a=arr[row[3]]
+ if not a or actionKey(a,s)~=row[1]:match("^(wp%d%d%.c[%w_]+)") then return end
  local si=a:call("get_StartTurnInfo")
  if not si or si:call("get_StartTurnType")~=row[4] or a:call("get_ActionGuideID")~=row[5] then return end
- local v=a:get_field(row[6])
- if type(v)~="number" or not (v>=0 and v<=180) then return end
- local r=localRows(s)
- if type(r.stageDegrees)~="table" then r.stageDegrees={} end
- if r.stageDegrees[row[1]]~=v then r.stageDegrees[row[1]]=v;dirty=true end
+ storeDegree(s,row[1],a:get_field(row[6]))
 end
 local poll,nextPoll=nil,0
 local function update()
@@ -2642,7 +3746,7 @@ local function update()
   if ctrl and (stageWeapons[s] or learn) then stageEdge(h,s,ctrl)
   else previous=nil;initialized=false end
  end
- if frame%60==0 then guarded("catalog",save) end
+ if frame%60==0 and (dirty or changed and frame%120==0) then guarded("catalog",save) end
  if not master or not wp then return end
  if learn and frame%8==0 then
   local g=guide()
@@ -2701,16 +3805,9 @@ local function begin(h,a)
  if mode<1 or mode>6 then return end
  local id=a:call("get_ActionGuideID")
  local train=false
- if learn then
+ if learn and combatSlots[key] then
   local g=guide()
   train=g and g._IsTrainingArea==true
-  if not meta and train and type(id)=="number" then
-   local r=localRows(s)
-   local t=si:call("get_TurnParam")
-   local combo=t and t:call("get_ComboTurnParam")
-   r.actors[key]={id=id,mode=mode,idx=0,cat=0,deg=combo and combo:call("get_TurnMaxDeg") or -1}
-   dirty=true;meta={0,0,mode,id};registry[key]=meta
-  end
  end
  if not meta or meta[3]~=mode or meta[4]~=id or not train and not seen[key] then return end
  local c=a:call("get_CommandResult")
@@ -2719,14 +3816,15 @@ local function begin(h,a)
  if not d or d.x*d.x+d.z*d.z<.01 then return end
  local g=guide()
  if not g then return end
- if not g:call("get_IsPlayerAim") then
-  if train then sample={h=h,a=a,wp=s,start=frame,key=key,from=yaw(h),to=math.deg(math.atan(d.x,d.z))} end
+ local focus=g:call("get_IsPlayerAim")
+ local percent=prefs[key]
+ if not focus or not seen[key] or type(percent)~="number" or percent<=0 or percent>100 then
+  if train and a:call("get_Chara")==h then guarded("sample",startSample,h,a,s,key,d,focus) end
   return
  end
- local percent=prefs[key]
- if not seen[key] or type(percent)~="number" or percent<=0 or percent>100 then return end
  if not a:call("get_ActionArg") or a:call("get_Chara")~=h then return end
  active={h=h,a=a,key=key,pct=percent,start=frame,updates=0,trace=g._IsTrainingArea==true}
+ if train then guarded("sample",startSample,h,a,s,key,d,true) end
  scope(a)
 end
 local function advance(a,enter)
@@ -2816,7 +3914,10 @@ local function install(wanted)
 end
 local revision
 local function apply(c)
- local want=c.enabled==true and type(c.turns)=="table" and c.turns or {}
+ local want={}
+ if c.enabled==true and type(c.turns)=="table" then
+  for k,v in pairs(c.turns) do if combatSlots[k] then want[k]=v end end
+ end
  local record=c.enabled==true and c.learnTurns==true
  local groups,extra={},{}
  for k,p in pairs(want) do
@@ -2832,6 +3933,7 @@ local function apply(c)
  -- Percentage edits apply to the next start. A disabled selection stops immediately.
  if active and (not want[active.key] or want[active.key]<=0) then invalidate("disabled") end
  if not (wp and (stageWeapons[wp] or learn) and (extra[wp] or record)) then previous=nil;initialized=false end
+ sample=nil
  prefs,learn,enabled,stageWeapons=want,record,groups,extra
  if not next(groups) and not learn then master=nil;wp=nil;sample=nil end
 end

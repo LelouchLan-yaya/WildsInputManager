@@ -97,7 +97,20 @@ public sealed partial class Manager{
       InspectFonts();
       CheckView("main",1160,820);CheckView("small");
       SwitchHome(true,false);CheckView("front",1160,820);CheckView("front-small");
-      OpenAssistance();CheckView("assistance");HidePanel();
+      var previousLayout=data;bool previousDirty=dirty;
+      data=Preset(null);UpdateView("tip",false);
+      var offer=RebindOne(3,"L1");CheckView("peer-offer");
+      offer.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));CheckView("peer-confirm");HidePanel();
+      data=previousLayout;dirty=previousDirty;UpdateView("tip",false);
+      OpenAssistance();CheckView("assistance");
+      bool previousTrace=data.comboTrace,previousDive=data.diveTrace;
+      data.comboTrace=data.diveTrace=true;SyncChord();CheckView("combo-trace");
+      data.comboTrace=previousTrace;data.diveTrace=previousDive;SyncChord();HidePanel();
+      OpenWheel();CheckView("wheel");
+      ControlsOf<ComboBox>(overlay).Single(b=>b.Name=="WheelKey").SelectedIndex=0;
+      CheckView("wheel-changes");
+      foreach(int mode in Enumerable.Range(0,WheelModes.Length)){ControlsOf<ComboBox>(overlay).Single(b=>b.Name=="WheelMode").SelectedIndex=mode;CheckView("wheel-"+mode);}
+      HidePanel();
       ChooseMask(48);CheckView("front-pair");SwitchHome(false,false);
       DevicePanel();CheckView("devices");HidePanel();
       Library();CheckView("profiles");HidePanel();
@@ -118,10 +131,13 @@ public sealed partial class Manager{
       Studio(true);CheckView("shortcut");HidePanel();Studio(false);CheckView("controller");HidePanel();Diagnostics();CheckView("diagnostics");HidePanel();
       Choose("CREATE");UpdateView("tip",false);
       ChangeEdition(1);CheckView("asc");SelectPage("boost");CheckView("boost");
+      var keepBoost=data;data=NewButtons(0);Assign(data,82,"R1",-1);UpdateView("tip",false);CheckView("boost-legacy");
+      data=keepBoost;UpdateView("tip",false);
       SelectPage("combat");CheckView("ascDrawn");SelectPage("pet");CheckView("ascPet");
       SelectPage("frequent");data.comboBuffer=true;data.comboMs=100;UpdateView("tip",false);CheckView("buffer");
       Guide();foreach(int j in new[]{0,6,7,8,12,15}){tourIndex.SelectedIndex=j;CheckView("ascTour-"+j);}
-      HidePanel();data.comboBuffer=false;UpdateView("tip",false);DirectionPage();CheckView("ascTurn");HidePanel();
+      HidePanel();data.comboBuffer=false;UpdateView("tip",false);DirectionPage();CheckView("ascTurn");
+      ControlsOf<Button>(overlay).Single(b=>b.Name=="TurnReview").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));CheckView("combatReview");HidePanel();
       ChangeEdition(0);Choose("CREATE");UpdateView("tip",false);
       Console.WriteLine(c+" "+nPages+" views "+nLabels+" labels "+nGlyphs+" glyphs "+nMissing+" missing "+String.Join(" ",fontList));
       File.WriteAllLines(Path.Combine(dir,"warnings.txt"),flags.OrderBy(x=>x));

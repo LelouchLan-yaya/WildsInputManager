@@ -21,7 +21,7 @@ public sealed partial class Manager {
         {"mount",    new[]{35,37,38,39,36}},
         {"grouped",  new[]{34,23,24,13,86}},
         {"extra",    new[]{53,54,55,56,57,58,59,60,61,62,63,64,65}},
-        {"boost",    new[]{80,81,82,78,79}},
+        {"boost",    new[]{82,80,81,78,79}},
         {"readonly", new[]{30,66,67,83}}
     };
     static readonly string[] baseSections={"frequent","combat","axes","items","field","pet","mount","grouped","extra","all"};

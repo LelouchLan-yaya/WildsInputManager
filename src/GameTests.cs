@@ -30,23 +30,46 @@ public sealed partial class Manager {
     void TestBuffer(string dir){
         data=Preset("CREATE");weapon=-1;UpdateView("tip",false);
         if(chord.IsChecked==true||chordLine.Visibility!=Visibility.Collapsed||data.comboMs!=40)throw new Exception("default buffer");
+        if(comboTrace.IsChecked==true||data.comboTrace||comboTraceHint.Visibility!=Visibility.Collapsed)throw new Exception("combo trace default");
+        comboTrace.IsChecked=true;comboTrace.RaiseEvent(new RoutedEventArgs(CheckBox.ClickEvent));
+        if(!data.comboTrace||data.comboBuffer||comboTraceHint.Visibility!=Visibility.Visible)throw new Exception("unbuffered trace");
         chord.IsChecked=true;chord.RaiseEvent(new RoutedEventArgs(CheckBox.ClickEvent));
+        chordDelay.Value=85;OpenAssistance();RenderTest(dir,"combo-trace-"+edition);HidePanel();
+        chordDelay.Value=40;
         if(!data.comboBuffer||chordLine.Visibility!=Visibility.Visible||chordDelay.Value!=40)throw new Exception("buffer toggle");
         SelectPage("frequent");RenderTest(dir,"combo-"+edition);
         if(data.diveGrace||data.diveMs!=120||diveLine.Visibility!=Visibility.Collapsed)throw new Exception("default dive");
         dive.IsChecked=true;dive.RaiseEvent(new RoutedEventArgs(CheckBox.ClickEvent));
         if(!data.diveGrace||diveLine.Visibility!=Visibility.Visible||diveDelay.Value!=120)throw new Exception("dive toggle");
-        diveDelay.Value=150;RenderTest(dir,"dive-"+edition);
+        if(diveDelay.Maximum!=500||diveDelay.Minimum!=30||diveDelay.TickFrequency!=10)throw new Exception("dive range");
+        foreach(int ms in new[]{30,250,260,490,500}){
+            diveDelay.Value=ms;
+            if(data.diveMs!=ms||diveValue.Text!=ms+" ms")throw new Exception("dive slider "+ms);
+        }
+        if(diveTrace.IsChecked==true||data.diveTrace)throw new Exception("trace default");
+        diveTrace.IsChecked=true;diveTrace.RaiseEvent(new RoutedEventArgs(CheckBox.ClickEvent));
+        dive.IsChecked=false;dive.RaiseEvent(new RoutedEventArgs(CheckBox.ClickEvent));
+        if(!data.diveTrace||!diveTrace.IsEnabled||data.diveGrace)throw new Exception("baseline");
+        dive.IsChecked=true;dive.RaiseEvent(new RoutedEventArgs(CheckBox.ClickEvent));
+        OpenAssistance();RenderTest(dir,"dive-"+edition);HidePanel();
         chordDelay.Value=65;UseSlot(0);UseSlot(1);
         string path=Path.Combine(dir,"buffer-"+edition+".json");
+        data.learnTurns=true;
         Save(path,data);var saved=Read(path);
-        if(!saved.diveGrace||saved.diveMs!=150||!saved.comboBuffer||saved.comboMs!=65)throw new Exception("buffer scope");
+        if(saved.learnTurns||!data.learnTurns)throw new Exception("local training trace leaked");
+        data.learnTurns=false;
+        if(!data.diveTrace||saved.diveTrace||!data.comboTrace||saved.comboTrace)throw new Exception("trace scope");
+        if(!saved.diveGrace||saved.diveMs!=500||!saved.comboBuffer||saved.comboMs!=65)throw new Exception("buffer scope");
         File.WriteAllText(path,File.ReadAllText(path).Replace("\"comboMs\":65","\"comboMs\":101"));
         try{Read(path);throw new Exception("invalid buffer accepted");}catch(IOException){}
-        File.WriteAllText(path,json.Serialize(saved).Replace("\"diveMs\":150","\"diveMs\":260"));
+        File.WriteAllText(path,json.Serialize(saved).Replace("\"diveMs\":500","\"diveMs\":510"));
         try{Read(path);throw new Exception("invalid dive accepted");}catch(IOException){}
-        File.WriteAllText(path,json.Serialize(saved).Replace("\"diveGrace\":true,","").Replace("\"diveMs\":150,","").Replace("\"comboBuffer\":true,","").Replace("\"comboMs\":65,",""));
+        File.WriteAllText(path,json.Serialize(saved).Replace("\"diveGrace\":true,","").Replace("\"diveMs\":500,","").Replace("\"comboBuffer\":true,","").Replace("\"comboMs\":65,",""));
         var legacy=Read(path);
+        File.WriteAllText(path,json.Serialize(saved).Replace("\"mapHoldMs\":1000,",""));
+        if(Read(path).mapHoldMs!=1000)throw new Exception("old profile map time");
+        File.WriteAllText(path,json.Serialize(saved).Replace("\"mapHoldMs\":1000","\"mapHoldMs\":1010"));
+        try{Read(path);throw new Exception("invalid map delay accepted");}catch(IOException){}
         if(legacy.diveGrace||legacy.diveMs!=120||legacy.comboBuffer||legacy.comboMs!=40)throw new Exception("legacy buffer");
         data.enabled=false;UpdateView("tip",false);
         if(dive.IsEnabled||diveLine.Visibility!=Visibility.Collapsed||chord.IsEnabled||chordLine.Visibility!=Visibility.Collapsed)throw new Exception("inactive buffer");
@@ -70,7 +93,10 @@ public sealed partial class Manager {
            throw new Exception("shared button classification");
         if(edition==1){
             data=Preset("CREATE");UpdateView("tip",false);
-            if(problems.Count!=0||conditional.Count!=2||issues.ContainsKey(0)||!ApproveChanges())throw new Exception("Boost should be advisory");
+            if(problems.Count!=1||conditional.Count!=1||!issues.ContainsKey(0)||!issues.ContainsKey(82)||
+               !problems[0].Contains(ScopeName(9)))throw new Exception("duplicate guard prompt not reported");
+            Assign(data,82,"L1",9);UpdateView("tip",false);
+            if(problems.Count!=0||conditional.Count!=2||issues.ContainsKey(0)||!ApproveChanges())throw new Exception("weapon correction ignored");
             if(!sharedNotes[0].Any(s=>s.Contains(T("sameButton")))||CompareUsage(78,82,"N","N")!=Usage.Native||
                CompareUsage(80,81,"E","E")!=Usage.Conflict)throw new Exception("Boost pairs");
             Assign(data,1,"R1",1);
@@ -81,31 +107,166 @@ public sealed partial class Manager {
             if(notes.Count!=0)throw new Exception("weapon inheritance conflict");
         }
     }
+    void TestPeerMoves(string dir){
+        bool pending=dirty,pad=useDiagram;
+        var old=data;int previous=weapon;string section=page;
+        Action layout=()=>{screen.Measure(new Size(1160,820));screen.Arrange(new Rect(0,0,1160,820));screen.UpdateLayout();};
+        weapon=-1;SwitchHome(false,false);SelectPage("frequent");layout();
+        data=Preset(null);
+        Assign(data,4,"L2",-1);Assign(data,1,"N",-1);Assign(data,38,"R3",1);
+        UpdateView("tip",false);
+        Action<string> click=name=>{
+            layout();
+            var button=ControlsOf<Button>(overlay.Visibility==Visibility.Visible?overlay:shell).SingleOrDefault(b=>b.Name==name);
+            if(button==null)throw new Exception("missing button "+name);button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            layout();
+        };
+        entries[0].SelectedIndex=Array.IndexOf(VisibleChoices(0),"R1");
+        if(Effective(data,0)!="R1"||Effective(data,38)!="N"||peerOffer.Visibility!=Visibility.Visible)throw new Exception("single edit");
+        var snapshot=json.Serialize(data);
+        click("ReviewPeers");
+        Func<int,CheckBox> box=id=>ControlsOf<CheckBox>(overlay).Single(b=>b.Name=="Peer"+id);
+        if(box(4).IsChecked==true||box(38).IsChecked==true||ControlsOf<CheckBox>(overlay).Any(b=>b.Name=="Peer1"))throw new Exception("peer filter");
+        Action<CheckBox,bool> toggle=(b,on)=>{b.IsChecked=on;b.RaiseEvent(new RoutedEventArgs(CheckBox.ClickEvent));};
+        var all=ControlsOf<CheckBox>(overlay).Single(b=>b.Name=="AllPeers");
+        toggle(all,false);
+        if(ControlsOf<Button>(overlay).Single(b=>b.Name=="ApplyPeers").IsEnabled)throw new Exception("empty batch");
+        toggle(all,true);
+        if(!ControlsOf<GameLabel>(overlay).Single(t=>t.Name=="PeerSummary").Text.Contains("(+"))throw new Exception("missing conflict preview");
+        toggle(box(4),false);
+        click("KeepOne");
+        if(json.Serialize(data)!=snapshot)throw new Exception("preview mutated layout");
+        var offer=RebindOne(0,"R2");click("ReviewPeers");toggle(box(38),true);click("ApplyPeers");
+        if(Effective(data,38)!="R2"||Effective(data,38,1)!="R3"||Effective(data,4)!="L2"||Effective(data,1)!="N"||!ValidExtras(data))
+            throw new Exception("peer common and weapon isolation");
+        weapon=1;data=Preset(null);UpdateView("tip",false);
+        RebindOne(0,"R1");click("ReviewPeers");click("ApplyPeers");
+        if(Effective(data,4,1)!="R1"||Effective(data,4)!="N"||Effective(data,4,2)!="N"||Effective(data,38,1)!="N"||!ValidExtras(data))throw new Exception("peer weapon");
+        weapon=-1;UpdateView("tip",false);offer.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        if(overlay.Visibility==Visibility.Visible)throw new Exception("stale offer");
+        data=Preset(null);Assign(data,9,"L1",-1);UpdateView("tip",false);
+        if(OtherDefaults(3,"L1").Contains(9)||SuggestPeer(11,14)||SuggestPeer(1,24)||OtherDefaults(3,"L1").Contains(82)!=(edition==1))
+            throw new Exception("peer exceptions");
+        if(edition==1){
+            data=NewButtons(0);Assign(data,82,"R1",-1);UpdateView("tip",false);SelectPage("boost");layout();
+            if(!OfferBoostAlignment()||entries[80].SelectedItem.ToString()!="L3"||entries[81].SelectedItem.ToString()!="R3")throw new Exception("boost legend");
+            RenderTest(dir,"boost-alignment");
+            click("AlignBoost");
+            if(OfferBoostAlignment()||!MatchButtons(data,NewButtons(0),-1)||issues.ContainsKey(82))throw new Exception("boost alignment");
+            ClearPeerOffer();RenderTest(dir,"boost-pair");
+            var shared=new StackPanel{Margin=new Thickness(24)};
+            shared.Children.Add(Tone(T("sameButton"),22,"Title"));shared.Children.Add(Filigree());shared.Children.Add(SharedBindings());
+            var preview=Frame(shared,true);preview.Width=585;preview.VerticalAlignment=VerticalAlignment.Center;
+            overlay.Children.Add(preview);overlay.Visibility=Visibility.Visible;RenderTest(dir,"shared-bindings");HidePanel();
+            entries[81].SelectedIndex=Array.IndexOf(VisibleChoices(81),"L3");
+            if(!ActionIssue(80)||Effective(data,82)!="L1"||!Changed(80))throw new Exception("stick conflict");
+            entries[81].SelectedIndex=Array.IndexOf(VisibleChoices(81),"R3");
+            if(ActionIssue(80)||Changed(80))throw new Exception("stick restore");
+            SelectPage("frequent");
+        }
+        data=Preset(null);Assign(data,39,"R2",-1);UpdateView("tip",false);
+        SwitchHome(true,false);ChooseMask(BitOf("R1"));layout();
+        var source=ControlsOf<ComboBox>(inspected).Single(b=>b.Name=="Inspect3");
+        source.SelectedIndex=Array.IndexOf(VisibleChoices(3),"L1");
+        RenderTest(dir,"peer-offer-"+edition);
+        if(!ControlsOf<GameLabel>(inspected).Single(t=>t.Name=="Original3").Text.Contains("R1"))throw new Exception("missing default");
+        click("ReviewPeers");RenderTest(dir,"peer-list-"+edition);
+        if(edition==1&&(box(82).IsChecked!=true||box(78).IsChecked==true||box(79).IsChecked==true))throw new Exception("missing Boost");
+        click("ApplyPeers");
+        if(Effective(data,9)!="L1"||Effective(data,39)!="R2"||Effective(data,44)!="R1"||Effective(data,51)!="R1"||edition==1&&Effective(data,82)!="L1")throw new Exception("pad batch");
+        RebindOne(3,"R2");click("DismissPeers");
+        if(normalStatus.Visibility!=Visibility.Visible||Effective(data,9)!="L1")throw new Exception("dismiss");
+        SwitchHome(pad,false);SelectPage(section);data=old;weapon=previous;dirty=pending;UpdateView("tip",false);
+    }
     void TestPresetPair(string dir){
         if(!sandbox)throw new Exception("test only");
         languages.SelectedIndex=1;
         if(presets.Length!=2)throw new Exception("unexpected presets");
         for(int g=0;g<2;g++){
-            ChangeEdition(g);weapon=-1;TestSharing();TestBuffer(dir);
+            ChangeEdition(g);weapon=-1;TestSharing();TestBuffer(dir);TestPeerMoves(dir);
             string saved=File.ReadAllText(file);
             var lib=folder;
             foreach(var s in byType){
                 data=Preset(null);data.style=s;UpdateView("tip",false);
                 if(slots.Any(x=>x.map!=null||x.name!=null))throw new Exception("slot leak");
                 UseSlot(1);
-                if(Effective(data,14)!=(HasTouch(s)?"CREATE":"E")||
-                   Effective(data,34)!=(HasTouch(s)?"TOUCH":"BOTH")||Effective(data,10)!="L3"||
-                   Effective(data,0)!="R1"||Effective(data,1)!="L1"||Effective(data,7)!="W"||Effective(data,31)!="S"||
-                   !Safe(data)||!ValidExtras(data)||data.turns!=null)throw new Exception("new layout "+s+" "+json.Serialize(data));
-                if(!HasTouch(s)&&(!issues.ContainsKey(14)||NeedsConversion(data)))throw new Exception("wheel warning");
+                if(SlotName(1)!="使用案例"||SlotName(0)!="原版"||Effective(data,14)!="CREATE"||data.wheelMode!=(HasTouch(s)?"toggle":"tapWheel")||
+                   Effective(data,40)!="UP"||Effective(data,34)!=(HasTouch(s)?"TOUCH":"BOTH")||
+                   Effective(data,0)!="R1"||Effective(data,1)!="N"||Effective(data,7)!="S"||Effective(data,31)!="W"||
+                   Effective(data,9)!="L1"||Effective(data,3)!=Effective(data,9)||
+                   (g==1&&(Effective(data,82)!="L1"||Effective(data,78)!="R1"||Effective(data,79)!="R1"||conditional.Any(n=>n.Contains(82))))||
+                   Effective(data,11)!="E"||Effective(data,41)!=native[41]||Effective(data,10)!="L3"||Effective(data,50)!="S"||
+                   !Safe(data)||!ValidExtras(data)||data.turns!=null||data.comboBuffer||data.diveGrace)
+                    throw new Exception("example layout "+s+" "+json.Serialize(data));
+                if(issues.ContainsKey(14)||(!HasTouch(s)&&NeedsConversion(data))||problems.Count!=0||
+                   !ExampleHint().Contains(AttackPair())||ExampleHint().Contains(WheelWarning(Effective(data,14))))
+                    throw new Exception("wheel warning "+s+" "+String.Join(" / ",problems));
+                if(!HasTouch(s)){
+                    var explicitPair=Preset(null);
+                    Assign(explicitPair,14,"CREATE",-1);Assign(explicitPair,34,"TOUCH",-1);
+                    if(!Adapt(explicitPair,s)||explicitPair.wheelMode!="tapWheel"||Effective(explicitPair,34)!="BOTH"||
+                        Effective(explicitPair,14)!="CREATE"||!ValidExtras(explicitPair))throw new Exception("custom device conversion");
+                }
+                var converted=NewButtons(0);
+                Assign(converted,7,"R2",1);
+                if(!Adapt(converted,s)||!MatchButtons(converted,data,-1)||!Adapt(converted,0)||
+                   !MatchButtons(converted,NewButtons(0),-1)||!ValidExtras(converted)||Effective(converted,7,1)!="R2")
+                    throw new Exception("example round trip "+s);
+                var old=Preset("CREATE");
+                if(!Adapt(old,s)||!Adapt(old,0)||!MatchButtons(old,Preset("CREATE"),-1))
+                    throw new Exception("legacy round trip "+s);
                 Save(Path.Combine(dir,"new-"+g+"-"+IconType(s)+".json"),data);
                 if(s==4&&g==0){RenderTest(dir,"xbox");EditSlot(1);RenderTest(dir,"slot");HidePanel();}
+                if(s==0||s==1){
+                    if(s==0){Assign(data,14,"UP",-1);Assign(data,40,"CREATE",-1);}
+                    var original=json.Serialize(data);
+                    OpenAssistance();wheelSettings.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));UpdateLayout();
+                    Action<string> click=name=>ControlsOf<Button>(overlay).Single(b=>b.Name==name).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    Func<bool> offered=()=>ControlsOf<DockPanel>(overlay).Single(x=>x.Name=="WheelSuggestion").Visibility==Visibility.Visible;
+                    if(s==0){
+                        var changes=ControlsOf<GameLabel>(overlay).Single(x=>x.Name=="WheelChanges").Text;
+                        if(!offered()||!changes.Contains("↑ → SHARE")||!changes.Contains("SHARE → ↑"))throw new Exception("missing wheel changes");
+                        RenderTest(dir,"wheel-before-"+g);
+                        click("WheelRecommend");
+                    }
+                    if(offered())throw new Exception("redundant recommendation");
+                    RenderTest(dir,"wheel-"+g+"-"+s);
+                    if(original!=json.Serialize(data)){
+                        File.WriteAllText(Path.Combine(dir,"wheel-expected.json"),original);
+                        File.WriteAllText(Path.Combine(dir,"wheel-actual.json"),json.Serialize(data));
+                        throw new Exception("premature edit "+g+" / "+s);
+                    }
+                    click("WheelApply");
+                    if(!MatchButtons(data,NewButtons(s),-1)||data.wheelMs!=180||data.mapHoldMs!=1000||assistContent.Parent!=assistHost)throw new Exception("wheel preset");
+                    OpenWheel();UpdateLayout();
+                    var modeBox=ControlsOf<ComboBox>(overlay).Single(b=>b.Name=="WheelMode");
+                    var mapDelay=ControlsOf<Slider>(overlay).Single(b=>b.Name=="MapDelay");
+                    var wheelDelay=ControlsOf<Slider>(overlay).Single(b=>b.Name=="WheelDelay");
+                    modeBox.SelectedIndex=3;
+                    if(mapDelay.Visibility!=Visibility.Visible||mapDelay.Value!=1000||wheelDelay.Visibility!=Visibility.Collapsed)throw new Exception("map delay");
+                    mapDelay.Value=850;
+                    modeBox.SelectedIndex=2;
+                    if(wheelDelay.Visibility!=Visibility.Visible||wheelDelay.Value!=180||mapDelay.Visibility!=Visibility.Collapsed)throw new Exception("wheel delay");
+                    wheelDelay.Value=280;
+                    if(offered())throw new Exception("unwanted mode or timer reset");
+                    if(s==1){
+                        var keyBox=ControlsOf<ComboBox>(overlay).Single(b=>b.Name=="WheelKey");
+                        keyBox.SelectedIndex=0;
+                        if(!offered())throw new Exception("missing wheel recommendation");
+                        click("WheelRecommend");
+                        if(offered())throw new Exception("stale recommendation");
+                    }
+                    click("WheelApply");
+                    if(data.wheelMode!=(s==1?"tapWheel":"split")||data.wheelMs!=280||data.mapHoldMs!=850)throw new Exception("wheel timing");
+                    UseSlot(0);UseSlot(1);
+                    if(data.wheelMs!=280||data.mapHoldMs!=850||!MatchButtons(data,NewButtons(s),-1))throw new Exception("wheel scope");
+                }
                 SetTurn("wp03.cMikiriSlash",42);Assign(data,7,"L2",1);
                 Assign(data,7,"R2",-1);WriteSlot(1,"Custom "+s,true,false);WriteSlot(1,"Custom B",false,false);
                 UseSlot(0);
                 if(!MatchButtons(data,Preset(null),-1)||TurnValue("wp03.cMikiriSlash")!=42||Effective(data,7,1)!="L2")throw new Exception("original scope");
                 WriteSlot(0,"Custom A",true,false);
-                UseSlot(1);if(Effective(data,7)!="R2"||SlotName(1)!="Custom B")throw new Exception("rename/update");
+                UseSlot(1);if(data.wheelMode!=(HasTouch(s)?"toggle":"tapWheel")||Effective(data,7)!="R2"||SlotName(1)!="Custom B")throw new Exception("rename/update");
                 if(folder!=lib||File.ReadAllText(file)!=saved)throw new Exception("slot mutated user library");
             }
             foreach(var s in byType){
@@ -187,7 +348,7 @@ public sealed partial class Manager {
         for(int i=0;i<2;i++){
             if(i!=edition)editionButtons[i].RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             else ReloadTarget();
-            if(installState!="noScripts"||edition!=i||data.edition!=EditionName||!data.enabled)throw new Exception("switch");
+            if(!MatchButtons(data,NewButtons(0),-1)||installState!="noScripts"||edition!=i||data.edition!=EditionName||!data.enabled)throw new Exception("switch");
             TestFramework();TestSetupActions(i);GamePanel();RenderTest(home,"install"+i);HidePanel();
             InstallFiles(root,i,data);ReloadTarget();
             if(!Linked()||!ConfigMatches(Read(file)))throw new Exception("install");
@@ -195,7 +356,7 @@ public sealed partial class Manager {
             var probe=Path.Combine(home,"export-no-revision.json");
             if(Save(probe,data)!=null||File.ReadAllText(probe).Contains("revision"))throw new Exception("library save emitted live event");
             string padStatus=Path.ChangeExtension(file,"status.json"),turnStatus=Path.ChangeExtension(file,"turns.status.json");
-            if(!PathReserved(turnStatus)||!PathReserved(padStatus)||!File.ReadAllText(file).Contains(rev))throw new Exception("live tracking");
+            if(!PathReserved(Path.ChangeExtension(file,"combo.json"))||!PathReserved(Path.ChangeExtension(file,"dive.json"))||!PathReserved(turnStatus)||!PathReserved(padStatus)||!File.ReadAllText(file).Contains(rev))throw new Exception("live tracking");
             var receipt=new Receipt{edition=EditionName,revision=rev,state="active"};
             File.WriteAllText(padStatus,json.Serialize(receipt));
             File.WriteAllText(turnStatus,"{");
@@ -203,11 +364,28 @@ public sealed partial class Manager {
             File.WriteAllText(turnStatus,json.Serialize(receipt));
             if(LiveResult(file,EditionName,rev)!="hotOK"||LiveResult(file,EditionName,"old")!=null||LiveResult(file,"wrong",rev)!=null)throw new Exception("ack");
             if(LiveResult(file,EditionName,rev,40)!="hotBuffer")throw new Exception("old script reported buffer");
+            if(LiveResult(file,EditionName,rev,0,0,0,"hold",180,true)!="hotBuffer")throw new Exception("missing trace receipt");
+            receipt.diveTrace=true;File.WriteAllText(padStatus,json.Serialize(receipt));
+            if(LiveResult(file,EditionName,rev,0,0,0,"hold",180,true)!="hotOK")throw new Exception("trace receipt");
+            receipt.diveTrace=false;receipt.comboTrace=true;File.WriteAllText(padStatus,json.Serialize(receipt));
+            if(LiveResult(file,EditionName,rev,0,0,0,"hold",180,false,true)!="hotOK"||
+               LiveResult(file,EditionName,rev)!="hotBuffer")throw new Exception("combo trace ack");
+            receipt.comboTrace=false;
             receipt.comboMs=40;File.WriteAllText(padStatus,json.Serialize(receipt));
             if(LiveResult(file,EditionName,rev,40)!="hotOK"||LiveResult(file,EditionName,rev,65)!="hotBuffer")throw new Exception("buffer ack");
             if(LiveResult(file,EditionName,rev,40,120)!="hotBuffer")throw new Exception("missing dive ack");
             receipt.diveMs=120;File.WriteAllText(padStatus,json.Serialize(receipt));
             if(LiveResult(file,EditionName,rev,40,120)!="hotOK")throw new Exception("dive ack");
+            if(LiveResult(file,EditionName,rev,40,500)!="hotBuffer")throw new Exception("stale dive ack");
+            receipt.diveMs=500;File.WriteAllText(padStatus,json.Serialize(receipt));
+            if(LiveResult(file,EditionName,rev,40,500)!="hotOK")throw new Exception("max dive ack");
+            if(LiveResult(file,EditionName,rev,40,500,0,"split")!="hotBuffer")throw new Exception("missing wheel ack");
+            receipt.wheelMode="split";receipt.wheelMs=180;File.WriteAllText(padStatus,json.Serialize(receipt));
+            if(LiveResult(file,EditionName,rev,40,500,0,"split")!="hotOK"||LiveResult(file,EditionName,rev,40,500,0,"split",200)!="hotBuffer")throw new Exception("wheel ack");
+            receipt.wheelMode="tapWheel";receipt.wheelMs=1000;File.WriteAllText(padStatus,json.Serialize(receipt));
+            if(LiveResult(file,EditionName,rev,40,500,0,"tapWheel",1000)!="hotOK"||
+               LiveResult(file,EditionName,rev,40,500,0,"tapWheel",850)!="hotBuffer")throw new Exception("map hold ack");
+            receipt.wheelMode="hold";
             receipt.diveMs=0;receipt.bufferError="timer";File.WriteAllText(padStatus,json.Serialize(receipt));
             if(LiveResult(file,EditionName,rev,40)!="hotBuffer")throw new Exception("missed buffer failure");
             receipt.state="error";File.WriteAllText(turnStatus,json.Serialize(receipt));

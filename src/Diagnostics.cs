@@ -24,7 +24,7 @@ public sealed partial class Manager {
         if(File.GetLastWriteTimeUtc(pad)<start||File.GetLastWriteTimeUtc(turn)<start)return T("hotTimeout");
         var config=json.Deserialize<Dictionary<string,object>>(File.ReadAllText(file));
         object id;if(!config.TryGetValue("revision",out id)||String.IsNullOrEmpty(id as string))return T("hotTimeout");
-        string result=LiveResult(file,EditionName,(string)id,l.enabled&&l.comboBuffer?l.comboMs:0,l.enabled&&l.diveGrace?l.diveMs:0,ActiveRoutes(l));
+        string result=LiveResult(file,EditionName,(string)id,l.enabled&&l.comboBuffer?l.comboMs:0,l.enabled&&l.diveGrace?l.diveMs:0,ActiveRoutes(l),l.enabled?l.wheelMode:"hold",WheelThreshold(l),l.enabled&&l.diveTrace,l.enabled&&l.comboTrace);
         var report=ReceiptAt(pad);
         if(result=="mapFailed"&&report!=null&&report.routeMissing!=null&&l.routes!=null){
             var affected=report.routeMissing.Where(i=>i>0&&i<=l.routes.Count).Select(i=>l.routes[i-1].title);
@@ -66,6 +66,10 @@ public sealed partial class Manager {
         var warnings=new List<string>();DetectProblems(weapon,warnings,false);RouteWarnings(warnings);
         line(T("tourCheck"),ScopeName(weapon)+"   ·   "+warnings.Count,warnings.Count>0?-1:1);
         if(warnings.Count>0)p.Children.Add(SmallButton("tourCheck",()=>ConflictWindow(warnings,false,true)));
+        var capture=new CheckBox{Name="TrainingTrace",Content=T("learnTurns"),FontSize=16,
+            IsChecked=data.learnTurns,ToolTip=Tip(T("tourLearn")),Margin=new Thickness(9,6,8,2)};
+        capture.Click+=(o,e)=>{data.learnTurns=capture.IsChecked==true;dirty=true;Title=WindowTitle();};
+        p.Children.Add(capture);
         var bar=new UniformGrid{Columns=3,Margin=new Thickness(0,8,0,0)};
         bar.Children.Add(SmallButton(SetupLabel(installState),()=>{HidePanel();GamePanel();},true));
         bar.Children.Add(SmallButton("diagnose",()=>{HidePanel();Diagnostics();}));
