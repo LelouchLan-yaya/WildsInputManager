@@ -184,7 +184,7 @@ public sealed partial class Manager : Window {
                 presets[n].SetResourceReference(Button.BackgroundProperty,match?"Hot":"Btn");
                 presets[n].SetResourceReference(Button.BorderBrushProperty,match?"Glow":"Line");
             }
-            RefreshHeader();
+            RefreshHeader();RefreshHome();
             SetNote(note);
             if(edit)dirty=true;
             Title=WindowTitle();
@@ -235,6 +235,7 @@ public sealed partial class Manager : Window {
         screen.Measure(new Size(width,height));screen.Arrange(new Rect(0,0,width,height));screen.UpdateLayout();
         FitRows();
         screen.Measure(new Size(width,height));screen.Arrange(new Rect(0,0,width,height));screen.UpdateLayout();
+        if(!useDiagram){
         var visited=new HashSet<ComboBox>();
         double start=rowViewport.VerticalOffset;
         for(int pass=0;pass<100;pass++){
@@ -265,12 +266,13 @@ public sealed partial class Manager : Window {
         }
         if(visited.Count!=entries.Count)throw new Exception("unreachable action "+id+" "+visited.Count);
         if(page=="all"){rowViewport.ScrollToVerticalOffset(start);screen.UpdateLayout();}
+        }else if(model.ActualWidth<230||inspectedList.ActualHeight<80||padSpots.Count!=(HasTouch(data.style)?16:15))throw new Exception("pad layout "+id+" "+model.RenderSize+" "+inspectedList.RenderSize);
         if(Math.Abs(VisualTreeHelper.GetDpi(message).DpiScaleX-scale)>.005)throw new Exception("test dpi "+VisualTreeHelper.GetDpi(message).DpiScaleX+" wanted "+scale);
         var headerControls=new FrameworkElement[]{editionButtons[0],editionButtons[1],manageGame,languages,ControlsOf<Button>(shell).Single(b=>b.Name=="HelpButton")};
         double headerY=headerControls[0].TranslatePoint(new Point(),screen).Y;
         if(headerControls.Any(e=>Math.Abs(e.TranslatePoint(new Point(),screen).Y-headerY)*scale>.51||Math.Abs(e.ActualHeight-headerControls[0].ActualHeight)*scale>.51))
             throw new Exception("Uneven header "+id);
-        if(rowViewport.ActualHeight<85||apply.ActualWidth<40||potion.ActualHeight<35)
+        if(!useDiagram&&rowViewport.ActualHeight<85||apply.ActualWidth<40||potion.ActualHeight<35)
             throw new Exception("Layout too small "+id);
         var bitmap=new RenderTargetBitmap((int)(width*scale),(int)(height*scale),96*scale,96*scale,PixelFormats.Pbgra32);bitmap.Render(screen);
         var encoder=new PngBitmapEncoder();encoder.Frames.Add(BitmapFrame.Create(bitmap));
@@ -351,9 +353,12 @@ public sealed partial class Manager : Window {
                 wpf.languages.SelectedIndex=1;wpf.ChangeEdition(0);wpf.Choose("CREATE");wpf.UpdateView("tip",false);
                 foreach(int pct in new[]{100,125,150,200}){
                     wpf.RenderTest(dir,"dpi"+pct,pct/100.0);
+                    wpf.SwitchHome(true,false);wpf.RenderTest(dir,"front"+pct,pct/100.0);wpf.SwitchHome(false,false);
                 }
                 wpf.light.Sample(wpf.presets[1]);wpf.RenderTest(dir,"hover",1.25);wpf.light.Stop();
                 wpf.ChangeEdition(1);wpf.RenderTest(dir,"blue",1.25);
+                wpf.SwitchHome(true,false);wpf.RenderTest(dir,"home-ice");
+                wpf.SwitchHome(false,false);
                 wpf.data=NewButtons(2);wpf.UpdateView("tip",false);wpf.Studio(false);
                 wpf.padFrame(1|32);wpf.RenderTest(dir,"blue-switch",1.25);wpf.HidePanel();
                 wpf.data=NewButtons(0);wpf.UpdateView("tip",false);
@@ -383,7 +388,7 @@ public sealed partial class Manager : Window {
                 w.weapon=1;w.UpdateView("tip",false);w.SelectPage("pet");w.entries[50].SelectedIndex=3;
                 if(Effective(w.data,50,1)!="S"||Effective(w.data,50)!="W")throw new Exception("profile split");
                 w.WeaponPanel();w.RenderTest(dir,"weapons");w.HidePanel();
-                w.TestStudio(dir);w.TestDirection(dir);
+                w.TestHome(dir);w.TestStudio(dir);w.TestDirection(dir);
                 w.SelectPage("all");
                 if(w.entries.Count!=73)throw new Exception("advanced rows");
                 w.entries[20].SelectedIndex=2;w.entries[34].SelectedIndex=14;

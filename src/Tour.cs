@@ -31,7 +31,7 @@ public sealed partial class Manager {
             new Lesson("tourPrep","device",device,T("iconTip")+" "+T("step1")),
             new Lesson("tourPrep","gameManage",manageGame,T("guidePick")+"\n"+T("gameManage")+"  →  "+T("diagnose")),
             new Lesson("tourBasic","presets",(FrameworkElement)presets[1].Parent,T("tourPreset")+"\n"+NewHint()),
-            new Lesson("tourBasic","save",apply,T("tourSave")),
+            new Lesson("tourBasic","save",apply,T("listenHelp")+" "+T("tourSave")),
             new Lesson("tourMore","language",languages,T("tourLang")),
             new Lesson("tourMore","enable",enable,T("tourToggle")),
             new Lesson("tourMore","button",entries[0],T("tourTry")),
@@ -39,7 +39,7 @@ public sealed partial class Manager {
             new Lesson("tourMore","advanced",tabButtons["combat"],T("tourAdvanced")),
             new Lesson("tourMore","weapon",selectWeapon,T("tourWeapon")),
             new Lesson("tourMore","combo",shortcut,T("tip")+"\n"+T("shortcutDemo").Replace("{0}",KeyLabel("L3"))),
-            new Lesson("tourMore","studio",studioButton,T("mapHelp")+" "+T("priority")),
+            new Lesson("tourMore","studio",studioButton,T("listenHelp")+" "+T("mapHelp")),
             new Lesson("tourMore","chord",chord,T("chordHelp")+"\n"+T("demoNote")),
             new Lesson("tourMore","dive",dive,T("diveHelp")),
             new Lesson("tourMore","direction",turnButton,T("dirHelp")),
@@ -94,17 +94,18 @@ public sealed partial class Manager {
         var image=new ImageBrush(shot){Stretch=Stretch.Uniform};
         image.Freeze();return image;
     }
+    bool returnDiagram;
     void StopGuide(){
         Remember("skip",never.IsChecked==true?"1":"0");
         guideOpen=false;shell.IsHitTestVisible=true;shell.CacheMode=null;RefreshCrest();
         SelectPage(savedPage);
         sideViewport.ScrollToVerticalOffset(savedSideOffset);rowViewport.ScrollToVerticalOffset(savedRowOffset);
-        tourIndex=null;practice=null;
+        tourIndex=null;practice=null;SwitchHome(returnDiagram,false);
     }
     void Guide(){
         if(guideOpen)return;
         savedSideOffset=sideViewport.VerticalOffset;savedRowOffset=rowViewport.VerticalOffset;
-        savedPage=page;SelectPage("frequent");
+        returnDiagram=useDiagram;savedPage=page;SelectPage("frequent");
         light.Stop();guideOpen=true;RefreshCrest();
         if(!sandbox)shell.CacheMode=new BitmapCache(1);
         overlay.Children.Clear();shell.IsHitTestVisible=false;overlay.Visibility=Visibility.Visible;
@@ -167,6 +168,7 @@ public sealed partial class Manager {
         tourIndex.SelectionChanged+=(o,e)=>{
             int i=tourIndex.SelectedIndex;if(i<0)return;
             var lesson=lessons[i];var title=lesson.title;
+            if(returnDiagram)SwitchHome(i<5||title=="studio",false);
             target=lesson.target;target.BringIntoView();
             step.Text=T(lesson.phase)+"   ·   "+(i<5?(i+1)+" / 5":(i-4)+" / "+(lessons.Length-5));
             info.Text=lesson.body;note.ScrollToTop();

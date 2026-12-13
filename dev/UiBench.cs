@@ -57,6 +57,11 @@ public sealed partial class Manager {
         Timed("guide-next",19,i=>tourIndex.SelectedIndex=i+1);
         HidePanel();BenchLayout();
         Timed("pad-art",1,i=>Housing(data.style,blue));
+        Timed("home-switch",5,i=>{SwitchHome(true,false);BenchLayout();SwitchHome(false,false);});
+        SwitchHome(true,false);BenchLayout();ObservePad(0);
+        Timed("home-light",100,i=>ObservePad(i%2==0?17:0));
+        Timed("home-key",50,i=>ChooseMask(1<<(i%6)));
+        SwitchHome(false,false);BenchLayout();
         Timed("pad-open",5,i=>{Studio(false);BenchLayout();HidePanel();});
         Studio(false);BenchLayout();
         DeliverPad(0);BenchLayout();
@@ -73,6 +78,33 @@ public sealed partial class Manager {
         var issuesFound=new List<string>();
         for(int i=0;i<300;i++){issuesFound.Clear();DetectProblems(-1,issuesFound,false);total+=issuesFound.Count;}
         Console.WriteLine("conflicts x300 {0:F2} ms, count={1}",check.Elapsed.TotalMilliseconds,total);
+        int passed=0;
+        for(int game=0;game<2;game++){
+            ChangeEdition(game);
+            for(int style=0;style<5;style++){
+                data=NewButtons(style);UpdateView("tip",false);SwitchHome(true,false);
+                foreach(int w in new[]{1160,940}){
+                    var size=new Size(w,w==940?705:820);
+                    screen.Measure(size);screen.Arrange(new Rect(size));screen.UpdateLayout();
+                    if(padSpots.Count<15)throw new Exception("Missing pad buttons");
+                    foreach(var item in padSpots){
+                        var glyph=item.Value;
+                        var p=glyph.TranslatePoint(new Point(glyph.ActualWidth*.5,glyph.ActualHeight*.5),screen);
+                        // The benchmark window is never shown. InputHitTest requires a live presentation source.
+                        DependencyObject hit=null;
+                        VisualTreeHelper.HitTest(screen,v=>{
+                            var u=v as UIElement;
+                            return u!=null&&(!u.IsHitTestVisible||u.Visibility!=Visibility.Visible)?
+                                HitTestFilterBehavior.ContinueSkipSelfAndChildren:HitTestFilterBehavior.Continue;
+                        },r=>{hit=r.VisualHit;return HitTestResultBehavior.Stop;},new PointHitTestParameters(p));
+                        while(hit!=null&&hit!=glyph)hit=VisualTreeHelper.GetParent(hit);
+                        if(hit==null)throw new Exception("Hit mismatch "+game+" "+style+" "+w+" "+item.Key+" "+p);
+                        passed++;
+                    }
+                }
+            }
+        }
+        Console.WriteLine("Pad center hits passed {0}",passed);
         GC.Collect();GC.WaitForPendingFinalizers();GC.Collect();
         Console.WriteLine("managed {0:F1} MiB, private {1:F1} MiB",GC.GetTotalMemory(false)/1048576.0,Process.GetCurrentProcess().PrivateMemorySize64/1048576.0);
     }

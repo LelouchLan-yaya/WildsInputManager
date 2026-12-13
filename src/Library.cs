@@ -23,10 +23,10 @@ public sealed partial class Manager {
         catch(Exception){message.Text=T("failed")+" · "+name;}
     }
     void HidePanel(){
-        StopPad();
+        StopPad();RestoreAssist();
         if(guideOpen)StopGuide();
         guideOpen=false;overlay.Children.Clear();overlay.Visibility=Visibility.Collapsed;shell.IsEnabled=true;light.Stop();
-        potion.Focus();
+        potion.Focus();ResumeHome();
     }
     void PanelFor(StackPanel contents,bool guide,Button focus,bool centered=false){
         light.Stop();shell.IsEnabled=false;guideOpen=guide;

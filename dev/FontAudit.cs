@@ -96,6 +96,9 @@ public sealed partial class Manager{
       if(!T("asc0").StartsWith(T("pet")+" · ")||!T("asc1").StartsWith(T("boost")+" · ")||T("tab_pet")!=T("pet"))throw new Exception("inconsistent category terms "+c);
       InspectFonts();
       CheckView("main",1160,820);CheckView("small");
+      SwitchHome(true,false);CheckView("front",1160,820);CheckView("front-small");
+      OpenAssistance();CheckView("assistance");HidePanel();
+      ChooseMask(48);CheckView("front-pair");SwitchHome(false,false);
       DevicePanel();CheckView("devices");HidePanel();
       Library();CheckView("profiles");HidePanel();
       WeaponPanel();CheckView("weapons");HidePanel();

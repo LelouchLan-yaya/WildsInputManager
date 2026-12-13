@@ -125,7 +125,7 @@ public sealed partial class Manager{
         TextOptions.SetTextRenderingMode(this,TextRenderingMode.Grayscale);
         var area=SystemParameters.WorkArea;
         WindowStartupLocation=WindowStartupLocation.CenterScreen;
-        Width=Math.Min(1180,area.Width);Height=Math.Min(870,area.Height);MinWidth=Math.Min(928,area.Width);MinHeight=Math.Min(620,area.Height);
+        Width=Math.Min(1280,area.Width);Height=Math.Min(870,area.Height);MinWidth=Math.Min(928,area.Width);MinHeight=Math.Min(620,area.Height);
         home=Path.GetDirectoryName(preference);
         animate=Option("motion","1")!="0";
         motion.IsChecked=animate;never.IsChecked=Option("skip","0")=="1";
@@ -159,10 +159,8 @@ public sealed partial class Manager{
         sideViewport=ScrollingList(side);settings.Children.Add(sideViewport);
         var left=Frame(settings);
         left.Width=304;main.Children.Add(left);
+        screen.SizeChanged+=(o,e)=>{left.Width=screen.ActualWidth<1060?260:screen.ActualWidth<1200?279:304;};
         var padTitle=LabelText("device",19,"Title");padTitle.Margin=new Thickness(6,0,0,4);var padHead=new DockPanel();
-        studioButton=Btn("studio",()=>Studio(false));studioButton.FontSize=15;studioButton.Width=121;studioButton.Height=31;
-        studioButton.Margin=new Thickness(0,0,0,5);studioButton.Padding=new Thickness(3,0,3,1);
-        studioButton.SetResourceReference(Button.ForegroundProperty,"Glow");Right(padHead,studioButton);
         padHead.Children.Add(padTitle);side.Children.Add(padHead);
         device=Btn("device",()=>DevicePanel(),false,false);
         device.MinHeight=40;device.Margin=new Thickness(0,0,0,6);device.Padding=new Thickness(5,2,5,3);
@@ -187,15 +185,21 @@ public sealed partial class Manager{
         turnButton.Padding=new Thickness(7,3,7,3);turnButton.SetResourceReference(Button.ForegroundProperty,"Title");side.Children.Add(turnButton);
         var optionsRule=Filigree();optionsRule.Margin=new Thickness(6,2,6,2);side.Children.Add(optionsRule);
         BuildChord();BuildDive();
+        assistance=Btn("assistance",OpenAssistance);
+        assistance.MinHeight=41;assistance.Margin=new Thickness(4,1,4,7);
+        assistance.SetResourceReference(Button.ForegroundProperty,"Title");
+        assistHost=side;
         foreach(var cb in new[]{enable,chord,dive,motion}){
-            cb.Margin=new Thickness(7,5,0,1);cb.FontSize=17;side.Children.Add(cb);
-            if(cb==chord)side.Children.Add(chordLine);
-            if(cb==dive)side.Children.Add(diveLine);
+            cb.Margin=new Thickness(7,5,0,1);cb.FontSize=17;
+            if(cb==enable){side.Children.Add(assistance);side.Children.Add(cb);side.Children.Add(assistContent);}
+            else if(cb==motion)side.Children.Add(cb);
+            else {assistContent.Children.Add(cb);assistContent.Children.Add(cb==chord?chordLine:diveLine);}
         }
         translations.Add(()=>{enable.Content=T("enable");motion.Content=T("motion");});
         translations.Add(()=>selectWeapon.ToolTip=Tip(T("hint")));
         Resources["Alert"]=ColorOf("#FFB06F");
-        var table=new DockPanel{Margin=new Thickness(26,12,19,12)};main.Children.Add(Frame(table));
+        var surface=new DockPanel{Margin=new Thickness(23,12,19,12)};main.Children.Add(Frame(surface));
+        var table=listArea;
         DockTop(table,tabs);
         var band=Grad("#220B0C0E","#140B0C0E",0);band.GradientStops.Add(new GradientStop(C("#740D0B08"),.14));band.GradientStops.Add(new GradientStop(C("#790D0B08"),.93));
         var head=new DockPanel{Background=band,Margin=new Thickness(0,0,0,2),MinHeight=32};
@@ -208,7 +212,7 @@ public sealed partial class Manager{
         actionHeading.SetResourceReference(Control.ForegroundProperty,"Title");
         actionHeading.Margin=new Thickness(34,0,0,0);head.Children.Add(actionHeading);DockTop(table,head);
         var info=new StackPanel{Margin=new Thickness(0,0,0,7)};
-        Bottom(table,info);
+        Bottom(surface,info);
         info.Children.Add(Filigree());
         var status=new DockPanel{Margin=new Thickness(9,2,11,0),MinHeight=48};
         potion=Btn("profiles",()=>Library());
@@ -223,12 +227,12 @@ public sealed partial class Manager{
         message.MaxLines=3;
         message.Foreground=Brushes.White;message.FontSize=16;message.Margin=new Thickness(3,1,0,1);
         status.Children.Add(message);info.Children.Add(status);
-        table.Children.Add(rowHost);
+        table.Children.Add(rowHost);MakeHome(surface);
         enable.Click+=(o,e)=>{data.enabled=enable.IsChecked==true;UpdateView("changed");};
         PreviewKeyDown+=(o,e)=>{
             if(e.Key==System.Windows.Input.Key.Escape&&overlay.IsVisible&&!libraryList.IsDropDownOpen&&(tourIndex==null||!tourIndex.IsDropDownOpen)&&(practice==null||!practice.IsDropDownOpen)){if(!initialDevice)HidePanel();e.Handled=true;}
         };
-        if(testDirectory==null)Loaded+=(s,e)=>DeviceFirst(true);
+        if(testDirectory==null)Loaded+=(s,e)=>{DeviceFirst(true);ResumeHome();};
     }
 
     static ScrollViewer ScrollingList(Panel content){

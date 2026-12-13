@@ -20,9 +20,13 @@ Saving updates the current layout, weapon overrides and turn settings. Slider ch
 
 ## Controller shortcuts and diagnostics
 
-Open **Pad editor** next to the controller selector. Physical input lights up buttons. Click a diagram button to see and edit its actions, even offline. System controls are decorative. Some drivers combine or hide inputs.
+**Pad editor** opens by default. Switch to **Action list** at the top to browse by action. Both views edit the same layout and the app remembers your last view. Bumpers and triggers sit above the diagram in left and right pairs.
 
-1. Select **Combo Attack** on the main page. The suggested shortcut uses a left stick click to send both normal attacks. The normal attack bindings remain independent. No shortcuts are added until you apply one.
+In **Follow** mode, press a button or hover over it to inspect its actions. Click it to pin the selection and edit its bindings on the right. Click **Pinned** to resume following input. You can also press up to three buttons together and add a mapping with those triggers. Mouse editing works offline. System controls are decorative. Some drivers combine or hide inputs.
+
+Open **Input assists** for turn correction, the combo input buffer and dive grace.
+
+1. Pick either normal attack button on the diagram, then select **Combo Attack** on the right. The suggested shortcut uses a left stick click to send both normal attacks. The normal attack bindings remain independent. No shortcuts are added until you apply one.
 2. Choose a weapon or all weapons, then drawn, sheathed or both. Change the trigger with the selectors or toggle diagram buttons. **Keep original input** also sends the original gameplay action. Otherwise the shortcut suppresses eligible source actions while it matches.
 3. Click **Apply**, then save the configuration. Open **Shortcuts** to rename, disable or delete rules. Full profiles include shortcuts. Switching button presets preserves them.
 4. For a custom shortcut, pick one to three buttons and up to three simultaneous outputs. On Xbox 360, for example, bind LSB to the physical outputs RB, Y and B. Physical outputs include eligible actions currently bound to each button. Named outputs follow the actions across remaps.
@@ -35,7 +39,7 @@ Use **Diagnostics** in the guide or game management. Check the selected director
 
 **Main** shows the most frequently edited bindings. All tabs edit the same layout. **Drawn** covers inputs with your weapon out, with a separate group for drawing and sheathing. Dismount and glide are under **Seikret**. **Mount** covers actions while riding a monster. Use **All** for the complete list.
 
-**Combo input buffer** is off by default. Enable it under **Enable remapping** and save. Start at 40 ms and adjust from 10 to 100 ms in 5 ms steps. This setting is shared by weapons in the selected game and stored in full profiles. Button presets leave it alone.
+**Combo input buffer** is off by default. Enable it in **Input assists** and save. Start at 40 ms and adjust from 10 to 100 ms in 5 ms steps. This setting is shared by weapons in the selected game and stored in full profiles. Button presets leave it alone.
 
 With your weapon drawn on foot, hold normal attack 1 or 2 and press the other before the wait ends. The pair reaches the game in the same frame, in either order. Simultaneous presses pass through immediately. A single press waits for release or timeout, rounded to a game frame. Lower the value if single attacks feel slow. Raise it if the two attacks still come out separately. A Long Sword Fade Slash was tested at 85 ms in Ascendance.
 

@@ -25,6 +25,7 @@
 !/src/MovesBeta.json
 !/src/BoostStages.json
 !/src/ItemSlot.png
+!/src/Pad?.png
 !/src/Weapons.png
 !/src/REFramework01240.gz
 !/src/LICENSE-REFramework.txt
@@ -58,6 +59,8 @@
 !/dev/FontAudit.cs
 !/dev/TourBench.cs
 !/dev/UiBench.cs
+!/dev/RenderPads.cs
+!/dev/render_pads.ps1
 !/dev/Performance.md
 
 !/src/StageTurns.json

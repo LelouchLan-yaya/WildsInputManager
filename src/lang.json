@@ -286,7 +286,13 @@
     "disabledMap": "Remapping off",
     "liveStatus": "Game response",
     "wheelBlocked": "The radial menu takes priority.",
-    "shortcutDemo": "Try {0} for both attacks. Keep original input also sends the original action. Shortcuts do not cancel moves already started."
+    "shortcutDemo": "Try {0} for both attacks. Keep original input also sends the original action. Shortcuts do not cancel moves already started.",
+    "listMode": "Action list",
+    "follow": "Follow",
+    "pinKey": "Pinned",
+    "listenHelp": "Press a button or chord to inspect it. Click a button to pin it.",
+    "releaseKey": "Selection pinned. Click Pinned to follow the controller again.",
+    "assistance": "Input assists"
   },
   "zh-hans": {
     "angleFilter": "角度参数",
@@ -575,7 +581,13 @@
     "disabledMap": "未启用改键",
     "liveStatus": "游戏回执",
     "wheelBlocked": "快捷盘优先，此键可能无法触发映射。",
-    "shortcutDemo": "试用 {0} 同时发动两种普通攻击。勾选「保留原键功能」会同时触发原动作。快捷键不会取消已经出手的招式。"
+    "shortcutDemo": "试用 {0} 同时发动两种普通攻击。勾选「保留原键功能」会同时触发原动作。快捷键不会取消已经出手的招式。",
+    "listMode": "动作列表",
+    "follow": "跟随输入",
+    "pinKey": "已锁定",
+    "listenHelp": "按下单键或组合键查看绑定，点击图中按键可锁定。",
+    "releaseKey": "已锁定当前按键，点「已锁定」恢复跟随输入。",
+    "assistance": "操作辅助"
   },
   "zh-hant": {
     "angleFilter": "角度參數",
@@ -864,7 +876,13 @@
     "disabledMap": "未啟用改鍵",
     "liveStatus": "遊戲回報",
     "wheelBlocked": "快捷盤優先，可能無法觸發。",
-    "shortcutDemo": "試用 {0} 同時發動兩種普通攻擊。勾選「保留原按鍵功能」會同時觸發原動作。快捷鍵無法取消已發動的招式。"
+    "shortcutDemo": "試用 {0} 同時發動兩種普通攻擊。勾選「保留原按鍵功能」會同時觸發原動作。快捷鍵無法取消已發動的招式。",
+    "listMode": "動作清單",
+    "follow": "跟隨輸入",
+    "pinKey": "已鎖定",
+    "listenHelp": "按下按鍵或組合鍵查看設定，點選圖中按鍵即可鎖定。",
+    "releaseKey": "點選「已鎖定」可恢復跟隨輸入。",
+    "assistance": "操作輔助"
   },
   "ja": {
     "angleFilter": "角度設定",
@@ -1153,7 +1171,13 @@
     "disabledMap": "変更は無効です",
     "liveStatus": "ゲームの応答",
     "wheelBlocked": "ショートカットメニューが優先されます。",
-    "shortcutDemo": "{0} で通常攻撃を同時に出せます。元の操作を残すと両方が実行されます。開始済みの技は中断しません。"
+    "shortcutDemo": "{0} で通常攻撃を同時に出せます。元の操作を残すと両方が実行されます。開始済みの技は中断しません。",
+    "listMode": "アクション一覧",
+    "follow": "入力に追従",
+    "pinKey": "固定中",
+    "listenHelp": "ボタンや同時押しで割り当てを確認。図のボタンをクリックすると固定できます。",
+    "releaseKey": "「固定中」を押すと入力に追従します。",
+    "assistance": "操作サポート"
   },
   "ko": {
     "angleFilter": "각도 값",
@@ -1442,7 +1466,13 @@
     "disabledMap": "키 변경 꺼짐",
     "liveStatus": "게임 응답",
     "wheelBlocked": "숏컷 메뉴가 우선합니다.",
-    "shortcutDemo": "{0}으로 두 일반 공격을 동시에 입력해 보세요. 기존 기능을 유지하면 원래 동작도 실행됩니다. 이미 시작된 동작은 취소하지 않습니다."
+    "shortcutDemo": "{0}으로 두 일반 공격을 동시에 입력해 보세요. 기존 기능을 유지하면 원래 동작도 실행됩니다. 이미 시작된 동작은 취소하지 않습니다.",
+    "listMode": "동작 목록",
+    "follow": "입력 추적",
+    "pinKey": "고정됨",
+    "listenHelp": "버튼이나 조합을 눌러 설정을 확인하세요. 그림의 버튼을 클릭하면 고정됩니다.",
+    "releaseKey": "고정됨을 누르면 입력을 다시 추적합니다.",
+    "assistance": "조작 보조"
   },
   "fr": {
     "angleFilter": "Angle",
@@ -1731,7 +1761,13 @@
     "disabledMap": "Affectations désactivées",
     "liveStatus": "Réponse du jeu",
     "wheelBlocked": "Le menu radial est prioritaire.",
-    "shortcutDemo": "Essayez {0} pour les deux attaques. Garder la fonction initiale déclenche aussi l’action d’origine. Un coup déjà lancé continue."
+    "shortcutDemo": "Essayez {0} pour les deux attaques. Garder la fonction initiale déclenche aussi l’action d’origine. Un coup déjà lancé continue.",
+    "listMode": "Liste des actions",
+    "follow": "Suivi",
+    "pinKey": "Épinglé",
+    "listenHelp": "Appuyez sur une ou plusieurs touches pour voir leurs actions. Cliquez pour épingler.",
+    "releaseKey": "Cliquez sur Épinglé pour suivre à nouveau la manette.",
+    "assistance": "Aides aux commandes"
   },
   "de": {
     "angleFilter": "Winkel",
@@ -2020,7 +2056,13 @@
     "disabledMap": "Belegung deaktiviert",
     "liveStatus": "Spielantwort",
     "wheelBlocked": "Das Radialmenü hat Vorrang.",
-    "shortcutDemo": "Teste beide Angriffe mit {0}. Bei aktiver Originalfunktion wird auch die bisherige Aktion ausgelöst. Begonnene Angriffe laufen weiter."
+    "shortcutDemo": "Teste beide Angriffe mit {0}. Bei aktiver Originalfunktion wird auch die bisherige Aktion ausgelöst. Begonnene Angriffe laufen weiter.",
+    "listMode": "Aktionsliste",
+    "follow": "Folgen",
+    "pinKey": "Fixiert",
+    "listenHelp": "Eine oder mehrere Tasten drücken, um Aktionen zu sehen. Zum Fixieren die Taste anklicken.",
+    "releaseKey": "Mit Fixiert wieder der Eingabe folgen.",
+    "assistance": "Eingabehilfen"
   },
   "es": {
     "angleFilter": "Ángulo",
@@ -2309,7 +2351,13 @@
     "disabledMap": "Reasignación desactivada",
     "liveStatus": "Respuesta del juego",
     "wheelBlocked": "El menú radial tiene prioridad.",
-    "shortcutDemo": "Prueba {0} para ambos ataques. Mantener la función original también activa la acción anterior. No se interrumpen los movimientos en curso."
+    "shortcutDemo": "Prueba {0} para ambos ataques. Mantener la función original también activa la acción anterior. No se interrumpen los movimientos en curso.",
+    "listMode": "Lista de acciones",
+    "follow": "Seguir",
+    "pinKey": "Fijado",
+    "listenHelp": "Pulsa uno o varios botones para ver sus acciones. Haz clic en uno para fijarlo.",
+    "releaseKey": "Pulsa Fijado para volver a seguir el mando.",
+    "assistance": "Ayudas de control"
   },
   "es419": {
     "angleFilter": "Ángulo",
@@ -2598,7 +2646,13 @@
     "disabledMap": "Reasignación desactivada",
     "liveStatus": "Respuesta del juego",
     "wheelBlocked": "El menú radial tiene prioridad.",
-    "shortcutDemo": "Prueba {0} para ambos ataques. Mantener la función original también activa la acción anterior. Los movimientos iniciados no se cancelan."
+    "shortcutDemo": "Prueba {0} para ambos ataques. Mantener la función original también activa la acción anterior. Los movimientos iniciados no se cancelan.",
+    "listMode": "Lista de acciones",
+    "follow": "Seguir",
+    "pinKey": "Fijado",
+    "listenHelp": "Oprime uno o varios botones para ver sus acciones. Haz clic en uno para fijarlo.",
+    "releaseKey": "Oprime Fijado para volver a seguir el control.",
+    "assistance": "Ayudas de control"
   },
   "it": {
     "angleFilter": "Angolo",
@@ -2887,7 +2941,13 @@
     "disabledMap": "Mappatura disattivata",
     "liveStatus": "Risposta del gioco",
     "wheelBlocked": "Il menu radiale ha la precedenza.",
-    "shortcutDemo": "Prova {0} per entrambi gli attacchi. Se mantieni la funzione originale, esegui anche la vecchia azione. Le mosse iniziate continuano."
+    "shortcutDemo": "Prova {0} per entrambi gli attacchi. Se mantieni la funzione originale, esegui anche la vecchia azione. Le mosse iniziate continuano.",
+    "listMode": "Elenco azioni",
+    "follow": "Segui",
+    "pinKey": "Fissato",
+    "listenHelp": "Premi uno o più tasti per vedere le azioni. Fai clic sul tasto per fissarlo.",
+    "releaseKey": "Premi Fissato per tornare a seguire il controller.",
+    "assistance": "Assistenza comandi"
   },
   "ru": {
     "angleFilter": "Угол",
@@ -3176,7 +3236,13 @@
     "disabledMap": "Переназначение выключено",
     "liveStatus": "Ответ игры",
     "wheelBlocked": "Круговое меню имеет приоритет.",
-    "shortcutDemo": "Назначьте обе атаки на {0}. Если сохранить исходную функцию, она тоже сработает. Начатые приёмы не прерываются."
+    "shortcutDemo": "Назначьте обе атаки на {0}. Если сохранить исходную функцию, она тоже сработает. Начатые приёмы не прерываются.",
+    "listMode": "Список действий",
+    "follow": "Следить",
+    "pinKey": "Закреплено",
+    "listenHelp": "Нажмите кнопку или сочетание для просмотра. Щёлкните кнопку на схеме для закрепления.",
+    "releaseKey": "Нажмите «Закреплено», чтобы снова следить за вводом.",
+    "assistance": "Помощь с вводом"
   },
   "pl": {
     "angleFilter": "Kąt",
@@ -3465,7 +3531,13 @@
     "disabledMap": "Zmiana przycisków wyłączona",
     "liveStatus": "Odpowiedź gry",
     "wheelBlocked": "Menu kołowe ma pierwszeństwo.",
-    "shortcutDemo": "Wypróbuj oba ataki na {0}. Zachowanie pierwotnej funkcji uruchamia też poprzednią akcję. Rozpoczęte ruchy nie są przerywane."
+    "shortcutDemo": "Wypróbuj oba ataki na {0}. Zachowanie pierwotnej funkcji uruchamia też poprzednią akcję. Rozpoczęte ruchy nie są przerywane.",
+    "listMode": "Lista akcji",
+    "follow": "Śledź",
+    "pinKey": "Przypięto",
+    "listenHelp": "Naciśnij przycisk lub kombinację, by zobaczyć akcje. Kliknij przycisk na schemacie, aby go przypiąć.",
+    "releaseKey": "Kliknij Przypięto, aby wznowić śledzenie.",
+    "assistance": "Ułatwienia sterowania"
   },
   "pt-br": {
     "angleFilter": "Ângulo",
@@ -3754,7 +3826,13 @@
     "disabledMap": "Remapeamento desativado",
     "liveStatus": "Resposta do jogo",
     "wheelBlocked": "O menu radial tem prioridade.",
-    "shortcutDemo": "Experimente {0} para os dois ataques. Manter a função original também ativa a ação anterior. Golpes iniciados continuam."
+    "shortcutDemo": "Experimente {0} para os dois ataques. Manter a função original também ativa a ação anterior. Golpes iniciados continuam.",
+    "listMode": "Lista de ações",
+    "follow": "Seguir",
+    "pinKey": "Fixado",
+    "listenHelp": "Pressione um ou mais botões para ver as ações. Clique em um botão para fixá-lo.",
+    "releaseKey": "Clique em Fixado para voltar a seguir o controle.",
+    "assistance": "Assistência de controle"
   },
   "ar": {
     "angleFilter": "الزاوية",
@@ -4043,7 +4121,13 @@
     "disabledMap": "تغيير الأزرار معطّل",
     "liveStatus": "استجابة اللعبة",
     "wheelBlocked": "الأولوية للقائمة الدائرية.",
-    "shortcutDemo": "جرّب تشغيل الهجومين بزر {0}. الاحتفاظ بالوظيفة الأصلية يشغّل الإجراء الأصلي أيضًا. لن يتم إلغاء الحركات التي بدأت."
+    "shortcutDemo": "جرّب تشغيل الهجومين بزر {0}. الاحتفاظ بالوظيفة الأصلية يشغّل الإجراء الأصلي أيضًا. لن يتم إلغاء الحركات التي بدأت.",
+    "listMode": "قائمة الإجراءات",
+    "follow": "متابعة",
+    "pinKey": "مثبّت",
+    "listenHelp": "اضغط على زر أو مجموعة أزرار لعرض الإجراءات. انقر على زر في الرسم لتثبيته.",
+    "releaseKey": "انقر على مثبّت لاستئناف متابعة الإدخال.",
+    "assistance": "مساعدات التحكم"
   },
   "th": {
     "angleFilter": "มุม",
@@ -4332,6 +4416,12 @@
     "disabledMap": "ปิดการเปลี่ยนปุ่ม",
     "liveStatus": "การตอบรับจากเกม",
     "wheelBlocked": "เมนูวงกลมมีสิทธิ์ก่อน",
-    "shortcutDemo": "ลองใช้ {0} เพื่อโจมตีทั้งสองพร้อมกัน หากคงการทำงานเดิมไว้ การกระทำเดิมจะทำงานด้วย ปุ่มลัดไม่ยกเลิกท่าที่เริ่มไปแล้ว"
+    "shortcutDemo": "ลองใช้ {0} เพื่อโจมตีทั้งสองพร้อมกัน หากคงการทำงานเดิมไว้ การกระทำเดิมจะทำงานด้วย ปุ่มลัดไม่ยกเลิกท่าที่เริ่มไปแล้ว",
+    "listMode": "รายการท่า",
+    "follow": "ตามการกด",
+    "pinKey": "ปักหมุดแล้ว",
+    "listenHelp": "กดปุ่มเดียวหรือหลายปุ่มเพื่อดูการทำงาน คลิกปุ่มในรูปเพื่อปักหมุด",
+    "releaseKey": "คลิกปักหมุดแล้วเพื่อติดตามการกดปุ่มอีกครั้ง",
+    "assistance": "ตัวช่วยการควบคุม"
   }
 }

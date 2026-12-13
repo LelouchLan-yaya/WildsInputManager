@@ -105,6 +105,7 @@ public sealed partial class Manager {
         string text=note();
         if(text==T("tip")){
             if((!sandbox||edition==1)&&!Linked())text=T("offline");
+            else if(useDiagram)text=T(fixedChoice?"releaseKey":"listenHelp");
             else if(page!="frequent"&&page!="combat"&&page!="all")text=T("step2");
         }
         message.Text=text;message.ToolTip=text.Length>75?Tip(text):null;

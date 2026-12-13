@@ -2,6 +2,8 @@
 
 在 Windows x64 上，从仓库根目录使用 PowerShell 7 和 .NET Framework 4.8 构建。Lua 模拟测试使用带有 Lua 5.4 的 Python lupa 包。
 
+手柄图由 dev/RenderPads.cs 离线绘制，和交互层共用 src/PadLayout.cs 的按键坐标。修改外形或坐标后，先运行 .\dev\render_pads.ps1 生成两套主题共十张 PNG，再构建管理器。日常构建直接使用仓库里的 PNG。界面基准测试也会检查五款手柄在两种主题、两种窗口宽度下的按键中心命中情况。
+
 ```powershell
 python dev/compile_stages.py --check
 & .\src\build.ps1
