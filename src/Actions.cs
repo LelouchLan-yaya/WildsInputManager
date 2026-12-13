@@ -281,8 +281,8 @@ public sealed partial class Manager {
         row.SetResourceReference(Border.BorderBrushProperty,"Line");rows.Add(row);
         var right=Line();right.Width=186;
         if(i==76){
-            shortcut=Btn("combo",()=>Studio(true),false,false);
-            shortcut.Name="ComboShortcut";shortcut.Width=186;shortcut.Height=34;
+            shortcut=Btn("combo",OpenCombo,false,false);
+            shortcut.Name="ComboShortcut";shortcut.Width=186;shortcut.MinHeight=34;
             shortcut.Margin=new Thickness(0);shortcut.Padding=new Thickness(5,1,5,2);
             shortcut.SetResourceReference(Button.ForegroundProperty,"Glow");
             shortcut.ToolTip=Tip(T("tip"));right.Children.Add(shortcut);
@@ -347,7 +347,7 @@ public sealed partial class Manager {
                     dot.SetResourceReference(GameLabel.ForegroundProperty,bad?"Alert":mark=="◆"?"Glow":"Rim");
                     if(!row.IsMouseOver)PaintRow(row,id);
                 }
-                if(id==76){shortcut.Content=ShortcutCaption();continue;}
+                if(id==76){shortcut.Content=ShortcutCaption();ActionTip(shortcut,ComboHelp());continue;}
                 if(entries.ContainsKey(id))SetPicker(entries[id],id);
                 string details=actionIds[id];
                 if(sharedNotes.ContainsKey(id))details=String.Join("\n",sharedNotes[id])+"\n"+details;

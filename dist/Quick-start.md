@@ -22,14 +22,14 @@ Saving updates the current layout, weapon overrides and turn settings. Slider ch
 
 **Pad editor** opens by default. Switch to **Action list** at the top to browse by action. Both views edit the same layout and the app remembers your last view. Bumpers and triggers sit above the diagram in left and right pairs.
 
-In **Follow** mode, press a button or hover over it to inspect its actions. Click it to pin the selection and edit its bindings on the right. Click **Pinned** to resume following input. You can also press up to three buttons together and add a mapping with those triggers. Mouse editing works offline. System controls are decorative. Some drivers combine or hide inputs.
+By default, press a button or hover over it to inspect its actions. Click it to pin the selection and edit its bindings on the right. Click **Unpin** to resume following input. You can also press up to three buttons together and add a mapping with those triggers. Mouse editing works offline. System controls are decorative. Some drivers combine or hide inputs.
 
 Open **Input assists** for turn correction, the combo input buffer and dive grace.
 
-1. Pick either normal attack button on the diagram, then select **Combo Attack** on the right. The suggested shortcut uses a left stick click to send both normal attacks. The normal attack bindings remain independent. No shortcuts are added until you apply one.
+1. Under the controller diagram, click **Set shortcut** next to **Combo Attack**. The suggested shortcut uses a left stick click to send both normal attacks. The normal attack bindings remain independent. No shortcuts are added until you apply one.
 2. Choose a weapon or all weapons, then drawn, sheathed or both. Change the trigger with the selectors or toggle diagram buttons. **Keep original input** also sends the original gameplay action. Otherwise the shortcut suppresses eligible source actions while it matches.
-3. Click **Apply**, then save the configuration. Open **Shortcuts** to rename, disable or delete rules. Full profiles include shortcuts. Switching button presets preserves them.
-4. For a custom shortcut, pick one to three buttons and up to three simultaneous outputs. On Xbox 360, for example, bind LSB to the physical outputs RB, Y and B. Physical outputs include eligible actions currently bound to each button. Named outputs follow the actions across remaps.
+3. Click **Apply**, then save the configuration. Open **Manage shortcuts** to rename, disable or delete rules. Full profiles include shortcuts. Switching button presets preserves them.
+4. Select R1 and click **Map a combo to R1**. Pick one to three triggers and up to five simultaneous outputs. Apply and save. On Xbox 360, for example, bind LSB to the physical outputs RB, Y and B. Add RT and LT for five outputs. Update the game scripts first. Earlier preview scripts accept only three outputs. The game decides which actions can execute. Physical outputs include eligible actions currently bound to each button. Named outputs follow the actions across remaps.
 
 Up to 64 rules are supported. Longer triggers take priority, then weapon, state and list order. Only one rule matches at once. Previously pressed buttons can register before a chord completes. Shortcuts never cancel an existing move or run sequences. The game keeps its own action prompts. Test in training first. The new routing has offline coverage only.
 

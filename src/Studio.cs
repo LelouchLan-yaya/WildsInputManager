@@ -19,6 +19,7 @@ public sealed partial class Manager {
         public string[] input{get;set;}
         public string[] output{get;set;}
     }
+    const int TriggerLimit=3,OutputLimit=5;
     static readonly int[] routeIds={0,1,2,3,4,5,6,7,8,9,10,11,12,18,25,28,29,31,32,40,42,43,48,78,79,80,81,82};
 
     static readonly string[] phases={"drawn","free","both"};
@@ -31,7 +32,9 @@ public sealed partial class Manager {
         foreach(var r in list){
             if(r==null||r.title==null||r.title.Length>36||r.title.Any(Char.IsControl)||!phases.Contains(r.phase)||
               r.scope!="all"&&!Enumerable.Range(0,14).Any(i=>Wp(i)==r.scope))return false;
-            if(new[]{r.input,r.output}.Any(a=>a==null||a.Length<1||a.Length>3||a.Distinct().Count()!=a.Length))return false;
+            if(r.input==null||r.output==null||r.input.Length<1||r.input.Length>TriggerLimit||
+                r.output.Length<1||r.output.Length>OutputLimit||r.input.Distinct().Count()!=r.input.Length||
+                r.output.Distinct().Count()!=r.output.Length)return false;
             if(!r.input.All(routeKeys.Contains)||!r.output.All(code=>code!=null&&(code.StartsWith("@",StringComparison.Ordinal)?
                 routeKeys.Contains(code.Substring(1)):routeIds.Any(i=>i<RowCount&&actionIds[i]==code))))return false;
             if(r.on&&!signatures.Add(Signature(r)))return false;
@@ -44,14 +47,22 @@ public sealed partial class Manager {
     static string PhaseName(string phase){return T(phase=="drawn"?"tab_combat":phase=="free"?"putAway":"bothModes");}
     string InputText(Route r){return String.Join(" + ",r.input.Select(k=>KeyLabel(k)));}
     string OutputText(Route r){return String.Join(" + ",r.output.Select(k=>k.StartsWith("@")?KeyLabel(k.Substring(1)):NameOf(Array.IndexOf(actionIds,k))));}
-    Route QuickRoute(){
-        if(data.routes==null)return null;
-        return data.routes.FirstOrDefault(r=>r.scope==ScopeKey(weapon)&&r.output.SequenceEqual(comboOutput));
+    IEnumerable<Route> ComboRules(){
+        return (data.routes??Enumerable.Empty<Route>()).Where(r=>r.scope==ScopeKey(weapon)
+            &&r.output.Length==2&&comboOutput.All(r.output.Contains));
+    }
+    Route QuickRoute(){return ComboRules().FirstOrDefault();}
+    string AttackPair(){return KeyText(KeyLabel(Effective(data,0,weapon))+" + "+KeyLabel(Effective(data,1,weapon)));}
+    string ComboHelp(){return T("combo")+"   "+AttackPair()+"\n"+T("tip");}
+    void OpenCombo(){
+        if(ComboRules().Skip(1).Any())Studio(false,null,null,true);
+        else Studio(true);
     }
     string ShortcutCaption(){
-        var r=QuickRoute();
-        if(r==null)return "＋  "+T("shortcut");
-        return (r.on?"":"◇  ")+InputText(r);
+        var rules=ComboRules().ToList();
+        if(rules.Count==0)return T("setShortcut");
+        if(rules.Count>1)return T("manageMaps")+"  ("+rules.Count+")";
+        return rules[0].on?T("shortcut")+"   "+KeyText(InputText(rules[0])):T("mapOff");
     }
     int[] Sources(string code,int scope){
         return RealActions().Where(i=>Writable(i)&&Overlap(Effective(data,i,scope),code)).ToArray();
@@ -170,6 +181,7 @@ public sealed partial class Manager {
     }
     void Studio(bool quick,string[] trigger=null,Route existing=null,bool listFirst=false){
         StopPad();
+        bool fromEditor=quick||trigger!=null;
         var body=new DockPanel{Margin=new Thickness(30,20,30,24)};
         var head=new DockPanel();
         var close=SmallButton("close",HidePanel);Right(head,close);
@@ -196,7 +208,7 @@ public sealed partial class Manager {
         lower.Children.Add(hint);
         var heading=Caption(T("button"),"Gold",17);heading.TextAlignment=TextAlignment.Center;
         DockTop(left,heading);
-        string selected="N";
+        string selected=useDiagram?KeysDown(focusMask).First():"N";
         int live=-1;
         string[] marked=null;
         Action repaint=()=>{
@@ -265,14 +277,19 @@ public sealed partial class Manager {
             var list=new List<Route>(data.routes??new List<Route>());
             if(old==null)list.Add(r);else if(r==null)list.Remove(old);else list[list.IndexOf(old)]=r;
             if(!ValidRoutes(list))throw new IOException(T("duplicateMap"));
-            data.routes=list.Count>0?list:null;UpdateView("changed");showList();
+            data.routes=list.Count>0?list:null;
+            if(fromEditor&&useDiagram&&r!=null){
+                fixedChoice=true;focusMask=r.input.Aggregate(0,(mask,k)=>mask|BitOf(k));
+            }
+            UpdateView("changed");
+            if(fromEditor)HidePanel();else showList();
         };
         showList=()=>{
             reset(true);
-            content.Children.Add(SmallButton("newMap",()=>edit(null,false),true));
+            content.Children.Add(SmallButton("newMap",()=>{trigger=new string[0];edit(null,false);},true));
             status.Text=T("shortcuts")+"    ·    "+ActiveRoutes(data);
             preview.Text=T("priority");
-            if(data.routes==null){content.Children.Add(Caption(T("mapHelp"),"Rim"));return;}
+            if(data.routes==null){content.Children.Add(Caption(T("noMap"),"Rim"));return;}
             foreach(var r in data.routes){
                 var row=new DockPanel{Margin=new Thickness(2,6,2,2)};
                 var on=new CheckBox{IsChecked=r.on,VerticalAlignment=VerticalAlignment.Center,ToolTip=Tip(T("enable"))};
@@ -294,9 +311,10 @@ public sealed partial class Manager {
         edit=(original,isCombo)=>{
             reset(true);
             var r=original==null?new Route{title=isCombo?T("combo"):T("shortcut")+" "+(1+(data.routes==null?0:data.routes.Count)),
-                scope=ScopeKey(weapon),phase="drawn",on=true,keep=false,input=trigger??new[]{isCombo?"L3":selected},output=isCombo?comboOutput:new[]{"ATTACK_00"}}:
+                scope=ScopeKey(weapon),phase="drawn",on=true,keep=false,input=isCombo?new[]{"L3"}:trigger??new[]{selected},output=isCombo?comboOutput:new string[0]}:
                 json.Deserialize<Route>(json.Serialize(original));
-            save.IsEnabled=picker.IsEnabled=tabs.IsEnabled=false;hint.Text=T("mapHelp");
+            save.IsEnabled=picker.IsEnabled=tabs.IsEnabled=false;hint.Text=isCombo?T("tip"):T("mapHelp");
+            trigger=null;
             var title=new TextBox{Text=r.title,FontSize=17,MaxLength=36,Padding=new Thickness(8,5,8,5),Margin=new Thickness(3,7,3,5),
                 Foreground=Brushes.White,CaretBrush=Brushes.White,ToolTip=Tip(T("rename"))};
             title.SetResourceReference(Control.BackgroundProperty,"Slot");title.SetResourceReference(Control.BorderBrushProperty,"Line");
@@ -305,17 +323,19 @@ public sealed partial class Manager {
             var scope=Selection(Enumerable.Range(-1,15).Select(ScopeName).ToArray(),RouteScope(r)+1);
             var phase=Selection(phases.Select(PhaseName).ToArray(),Array.IndexOf(phases,r.phase));
             context.Children.Add(scope);context.Children.Add(phase);content.Children.Add(context);
-            content.Children.Add(Caption(T("trigger")+"   ·   1–3","Gold"));
-            var inputs=new UniformGrid{Columns=3};content.Children.Add(inputs);
-            content.Children.Add(Caption(T("output")+"   ·   1–3","Gold"));
+            content.Children.Add(Caption(T("trigger")+"   ·   1–"+TriggerLimit,"Gold"));
+            var inputs=new UniformGrid{Columns=TriggerLimit};content.Children.Add(inputs);
+            content.Children.Add(Caption(T("output")+"   ·   1–"+OutputLimit,"Gold"));
             var outputs=new StackPanel();content.Children.Add(outputs);
             var buttons=routeKeys.Where(k=>k!="TOUCH"||HasTouch(data.style)||UsesTouch(r)).ToArray();
             var choices=routeIds.Where(x=>x<RowCount).Select(i=>actionIds[i]).Concat(buttons.Select(k=>"@"+k)).ToArray();
             var inBoxes=new List<ComboBox>();var outBoxes=new List<ComboBox>();
-            for(int j=0;j<3;j++){
-                var input=Selection(new[]{"—"}.Concat(buttons.Select(k=>ChoiceName(k,true))).ToArray(),j<r.input.Length?Array.IndexOf(buttons,r.input[j])+1:0);
+            for(int j=0;j<TriggerLimit;j++){
+                var input=Selection(new[]{j==0?T("pickTrigger"):"—"}.Concat(buttons.Select(k=>ChoiceName(k,true))).ToArray(),j<r.input.Length?Array.IndexOf(buttons,r.input[j])+1:0);
                 input.Name="Trigger"+j;inBoxes.Add(input);inputs.Children.Add(input);
-                var output=Selection(new[]{"—"}.Concat(choices.Select(x=>x.StartsWith("@")?T("button")+"   ·   "+KeyLabel(x.Substring(1)):NameOf(Array.IndexOf(actionIds,x)))).ToArray(),j<r.output.Length?Array.IndexOf(choices,r.output[j])+1:0);
+            }
+            for(int j=0;j<OutputLimit;j++){
+                var output=Selection(new[]{j==0?T("pickOutput"):"—"}.Concat(choices.Select(x=>x.StartsWith("@")?T("button")+"   ·   "+KeyLabel(x.Substring(1)):NameOf(Array.IndexOf(actionIds,x)))).ToArray(),j<r.output.Length?Array.IndexOf(choices,r.output[j])+1:0);
                 output.Name="Output"+j;outBoxes.Add(output);outputs.Children.Add(output);
             }
             var keep=new CheckBox{Content=T("keepSource"),IsChecked=r.keep,FontSize=16,Margin=new Thickness(3,6,3,6)};
@@ -324,22 +344,24 @@ public sealed partial class Manager {
             var bar=new UniformGrid{Columns=original==null?2:3};
             var ok=SmallButton("applyMap",()=>{r.title=title.Text.Trim();commit(original,r);},true);
             ok.Name="ApplyMap";bar.Children.Add(ok);
-            bar.Children.Add(SmallButton("cancel",()=>showList()));
+            bar.Children.Add(SmallButton("cancel",()=>{if(fromEditor)HidePanel();else showList();}));
             if(original!=null)bar.Children.Add(SmallButton("removeMap",()=>commit(original,null)));
             content.Children.Add(bar);
             Action refresh=()=>{
                 r.input=inBoxes.Where(b=>b.SelectedIndex>0).Select(b=>buttons[b.SelectedIndex-1]).ToArray();
                 r.output=outBoxes.Where(b=>b.SelectedIndex>0).Select(b=>choices[b.SelectedIndex-1]).ToArray();
                 r.keep=keep.IsChecked==true;r.phase=phases[phase.SelectedIndex];r.scope=ScopeKey(scope.SelectedIndex-1);
-                marked=r.input;repaint();status.Text=InputText(r)+"  →  "+OutputText(r);
+                marked=r.input;repaint();
+                bool empty=r.input.Length==0||r.output.Length==0;
+                status.Text=r.input.Length==0?T("pickTrigger"):InputText(r)+"  →  "+(r.output.Length==0?T("pickOutput"):OutputText(r));
                 int w=RouteScope(r);
-                preview.Text=Impact(r,w);
+                preview.Text=r.input.Length==0?"":Impact(r,w);
                 var list=(data.routes??new List<Route>()).Where(x=>x!=original).Concat(new[]{r}).ToList();
                 bool duplicate=list.Any(x=>x!=r&&x.on&&r.on&&Signature(x)==Signature(r));
                 var bad=Missing(r,w).ToArray();
                 bool wheel=r.input.Contains(Effective(data,14,w));
                 ok.IsEnabled=!String.IsNullOrWhiteSpace(title.Text)&&ValidRoutes(list)&&(HasTouch(data.style)||!UsesTouch(r));
-                warn.Text=!HasTouch(data.style)&&UsesTouch(r)?T("mapFailed")+"   ·   "+T("pad"):duplicate?T("duplicateMap"):!ok.IsEnabled?T("invalid"):wheel?T("wheelBlocked"):
+                warn.Text=empty?"":!HasTouch(data.style)&&UsesTouch(r)?T("mapFailed")+"   ·   "+T("pad"):duplicate?T("duplicateMap"):!ok.IsEnabled?T("invalid"):wheel?T("wheelBlocked"):
                     bad.Length>0?T("mapFailed")+" "+String.Join("+",bad.Select(KeyLabel)):"";
             };
             foreach(var b in inBoxes.Concat(outBoxes).Concat(new[]{scope,phase}))b.SelectionChanged+=(o,e)=>refresh();
@@ -378,8 +400,9 @@ public sealed partial class Manager {
         }
         data=Preset("CREATE");UpdateView("tip",false);Studio(true);RenderTest(dir,"shortcut");
         ControlsOf<Button>(overlay).Single(t=>t.Name=="ApplyMap").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-        RenderTest(dir,"routes");
-        if(Effective(data,0)!=a||Effective(data,1)!=b||QuickRoute()==null||ShortcutCaption()!=KeyLabel("L3"))throw new Exception("independent combo");
+        if(overlay.Visibility==Visibility.Visible)throw new Exception("direct editor did not close");
+        Studio(false,null,null,true);RenderTest(dir,"routes");
+        if(Effective(data,0)!=a||Effective(data,1)!=b||QuickRoute()==null||!ShortcutCaption().Contains(KeyLabel("L3")))throw new Exception("independent combo");
         var f=Path.Combine(dir,"shortcuts.json");Save(f,data);
         var copy=Read(f);if(ActiveRoutes(copy)!=1)throw new Exception("shortcut save");
         copy.routes.Add(copy.routes[0]);if(ValidRoutes(copy.routes))throw new Exception("duplicate shortcut");
@@ -392,6 +415,25 @@ public sealed partial class Manager {
         rebind.SelectedIndex=Array.IndexOf(VisibleChoices(9),"L2");
         if(Effective(data,9)!="L2")throw new Exception("diagram rebind");
         HidePanel();
+        data=Preset(null);data.style=4;data.enabled=true;UpdateView("tip",false);
+        Studio(false,new[]{"L3"});screen.UpdateLayout();
+        var chord=new[]{"@R1","@N","@E","@R2","@L2"};
+        var outputs=ControlsOf<ComboBox>(overlay).Where(c=>c.Name.StartsWith("Output")).OrderBy(c=>c.Name).ToArray();
+        var buttons=routeKeys.Where(k=>k!="TOUCH").ToArray();
+        if(outputs.Length!=5)throw new Exception("five output selectors");
+        for(int j=0;j<outputs.Length;j++)
+            outputs[j].SelectedIndex=outputs[j].Items.Count-buttons.Length+Array.IndexOf(buttons,chord[j].Substring(1));
+        RenderTest(dir,"five");
+        var commit=ControlsOf<Button>(overlay).Single(t=>t.Name=="ApplyMap");
+        if(!commit.IsEnabled)throw new Exception("five outputs rejected");
+        commit.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        var path=Path.Combine(dir,"five.json");Save(path,data);
+        var five=Read(path).routes.Single();
+        if(!five.output.SequenceEqual(chord)||!five.input.SequenceEqual(new[]{"L3"}))throw new Exception("five outputs changed on save");
+        five.output=chord.Concat(new[]{"@S"}).ToArray();
+        if(ValidRoutes(new List<Route>{five}))throw new Exception("six outputs accepted");
+        five.output=chord;five.input=new[]{"L3","R3","R1","R2"};
+        if(ValidRoutes(new List<Route>{five}))throw new Exception("four triggers accepted");
         data=old;dirty=pending;weapon=prev;languages.SelectedIndex=lng;UpdateView("tip",false);
     }
 }

@@ -38,7 +38,7 @@ public sealed partial class Manager {
             new Lesson("tourMore","tourCheck",check,T("tourConflict")+" "+T("conditionalHint")),
             new Lesson("tourMore","advanced",tabButtons["combat"],T("tourAdvanced")),
             new Lesson("tourMore","weapon",selectWeapon,T("tourWeapon")),
-            new Lesson("tourMore","combo",shortcut,T("tip")+"\n"+T("shortcutDemo").Replace("{0}",KeyLabel("L3"))),
+            new Lesson("tourMore","combo",comboStrip,T("tip")+"\n"+T("shortcutDemo").Replace("{0}",KeyLabel("L3"))),
             new Lesson("tourMore","studio",studioButton,T("listenHelp")+" "+T("mapHelp")),
             new Lesson("tourMore","chord",chord,T("chordHelp")+"\n"+T("demoNote")),
             new Lesson("tourMore","dive",dive,T("diveHelp")),
@@ -168,7 +168,7 @@ public sealed partial class Manager {
         tourIndex.SelectionChanged+=(o,e)=>{
             int i=tourIndex.SelectedIndex;if(i<0)return;
             var lesson=lessons[i];var title=lesson.title;
-            if(returnDiagram)SwitchHome(i<5||title=="studio",false);
+            SwitchHome((returnDiagram&&i<5)||title=="studio"||title=="combo",false);
             target=lesson.target;target.BringIntoView();
             step.Text=T(lesson.phase)+"   ·   "+(i<5?(i+1)+" / 5":(i-4)+" / "+(lessons.Length-5));
             info.Text=lesson.body;note.ScrollToTop();

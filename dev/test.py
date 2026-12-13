@@ -486,6 +486,21 @@ def buffer_cases(layout):
     mapped({[10]="H",[0]="H",[1]="T"},{[0]=".",[1]=".",[7]="T",[10]="."})
     mapped({},{[7]="R"})
     """)
+    # Physical Xbox 360 inputs on the unmodified layout, not named-action aliases.
+    chord=["@R1","@N","@E","@R2","@L2"]
+    for size in (3,4,5):
+        for keep in (False,True):
+            update(bindings=dict(zip(keys,keys)),style=4,share=False,routes=[dict(action,keep=keep,output=chord[:size])])
+            assert g.report.routeCount==1 and not g.report.routeMissing
+            ids=[3,0,1,2,18][:size]
+            for flag in "THR":
+                want={k:flag for k in ids}
+                if flag!="R":want[10]=flag if keep else "."
+                g.mapped(lua.table_from({10:flag}),lua.table_from(want))
+            lua.execute('mapped({[10]="T"},{[0]=".",[1]=".",[10]="T"},function(c,h,m,v)v._Keys[%d]._IsSealed=true end)'%ids[-1])
+    for bad in ([dict(action,output=chord+["@S"])],[dict(action,input=["L3","R3","R1","R2"])]):
+        assert update(routes=bad)==g.report.rejectedRevision
+    print("PASS: LSB to 3/4/5 simultaneous buttons, hold/release, source policy and bounds",g.report.edition)
     for bad in ([action,action],[dict(action,input=['LU'])],[dict(action,output=['UI_DECIDE'])],[dict(action,output=['DODGE']*2)]):
         assert update(routes=bad)==g.report.rejectedRevision
     update(routes=[dict(action,phase='free')])

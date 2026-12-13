@@ -82,7 +82,9 @@ public sealed partial class Manager {
     }
     readonly DockPanel listArea=new DockPanel();
     readonly DispatcherTimer settle=new DispatcherTimer(DispatcherPriority.Background){Interval=TimeSpan.FromMilliseconds(75)};
-    Button listButton,followButton;
+    Button listButton,followButton,addRoute,manageRoutes,comboKey;
+    Grid comboStrip;
+    GameLabel comboTitle,comboPair;
     GameLabel liveLine,deviceLine,choiceLine;
     readonly StackPanel inspected=new StackPanel();
     ScrollViewer inspectedList;
@@ -115,6 +117,19 @@ public sealed partial class Manager {
         deviceLine=CenterLine("",21,"Title");DockTop(stage,deviceLine);
         liveLine=CenterLine("",15,"Glow");liveLine.TextWrapping=TextWrapping.Wrap;liveLine.MaxLines=2;DockTop(stage,liveLine);
         var spacer=Filigree();spacer.Margin=new Thickness(9,5,9,1);DockTop(stage,spacer);
+        // The combo belongs to the layout, never to the inspected button.
+        comboStrip=new Grid{Margin=new Thickness(8,4,8,2),MinHeight=52};
+        comboStrip.ColumnDefinitions.Add(new ColumnDefinition());
+        comboStrip.ColumnDefinitions.Add(new ColumnDefinition());
+        var comboInfo=new StackPanel{VerticalAlignment=VerticalAlignment.Center};
+        comboTitle=CenterLine("",16,"Title");comboPair=CenterLine("",17,"Gold");
+        comboTitle.Margin=comboPair.Margin=new Thickness(2,0,2,1);
+        comboInfo.Children.Add(comboTitle);comboInfo.Children.Add(comboPair);
+        comboStrip.Children.Add(comboInfo);
+        comboKey=SmallButton("setShortcut",OpenCombo);
+        comboKey.Name="HomeCombo";comboKey.MinHeight=40;comboKey.VerticalAlignment=VerticalAlignment.Center;
+        Grid.SetColumn(comboKey,1);comboStrip.Children.Add(comboKey);
+        Bottom(stage,comboStrip);
         model=new Grid();stage.Children.Add(model);
         var rail=new DockPanel{Margin=new Thickness(10,12,10,10)};
         var casework=new Border{Child=rail,CornerRadius=new CornerRadius(12),Margin=new Thickness(0,4,0,10),BorderThickness=new Thickness(1)};
@@ -127,9 +142,9 @@ public sealed partial class Manager {
         choiceLine=CenterLine("",19,"Gold");line.Children.Add(choiceLine);DockTop(rail,line);
         DockTop(rail,Filigree());
         var actions=new StackPanel{Margin=new Thickness(0,4,0,0)};
-        var add=Btn("newMap",()=>OpenRoute(focusMask),true);
-        var library=Btn("shortcuts",()=>Studio(false,null,null,true));
-        foreach(var b in new[]{add,library}){
+        addRoute=SmallButton("newMap",()=>OpenRoute(focusMask),true);
+        manageRoutes=SmallButton("manageMaps",()=>Studio(false,null,null,true));
+        foreach(var b in new[]{addRoute,manageRoutes}){
             b.Margin=new Thickness(2,2,2,2);b.MinHeight=36;b.Padding=new Thickness(5,2,5,3);b.FontSize=16;actions.Children.Add(b);
         }
         Bottom(rail,actions);
@@ -191,6 +206,9 @@ public sealed partial class Manager {
             liveLine.Text=T("noPad");
         }
         deviceLine.Text=deviceNames[data.style]+"   ·   "+ScopeName(weapon);
+        comboTitle.Text=T("combo");comboPair.Text=AttackPair();
+        comboKey.Content=ShortcutCaption();comboKey.ToolTip=Tip(ComboHelp());
+        manageRoutes.Content=T("manageMaps")+"  ("+(data.routes==null?0:data.routes.Count)+")";
         lookupPages.Clear();ChooseMask(focusMask);ResumeHome();
     }
     void QueueMask(int value){
@@ -226,7 +244,27 @@ public sealed partial class Manager {
             fixedChoice=true;ObservePad(BitOf("R2"));
             if(KeyCount(focusMask)!=2||settle.IsEnabled)throw new Exception("pin");
             if(style==0){
+                if(!comboStrip.IsDescendantOf(padHome)||comboKey.IsDescendantOf(inspected)||comboKey.Content.ToString()!=T("setShortcut"))throw new Exception("combo ownership");
                 RenderTest(dir,"chord-home");
+                ChooseMask(BitOf("W"));
+                if(!addRoute.Content.ToString().Contains(KeyLabel("W")))throw new Exception("trigger caption");
+                OpenRoute(focusMask);RenderTest(dir,"new-mapping");
+                var accept=ControlsOf<Button>(overlay).Single(k=>k.Name=="ApplyMap");
+                var output=ControlsOf<ComboBox>(overlay).Single(k=>k.Name=="Output0");
+                if(accept.IsEnabled||output.SelectedIndex!=0)throw new Exception("unexpected output");
+                output.SelectedIndex=1;
+                if(!accept.IsEnabled)throw new Exception("explicit output");
+                HidePanel();
+                OpenCombo();RenderTest(dir,"combo-home-edit");
+                ControlsOf<Button>(overlay).Single(k=>k.Name=="ApplyMap").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                if(overlay.Visibility==Visibility.Visible||focusMask!=BitOf("L3")||!fixedChoice||!dirty)throw new Exception("direct apply");
+                RenderTest(dir,"home-after");
+                var mapping=QuickRoute();mapping.on=false;
+                if(ShortcutCaption()!=T("mapOff"))throw new Exception("disabled shown as active");
+                Array.Reverse(mapping.output);
+                if(QuickRoute()!=mapping)throw new Exception("reversed combo not found");
+                data=NewButtons(style);fixedChoice=false;UpdateView("tip",false);
+                ChooseMask(BitOf("L1"));RenderTest(dir,"home-left");
                 OpenAssistance();RenderTest(dir,"assistance");HidePanel();
                 if(assistContent.Parent!=assistHost)throw new Exception("lost assistance");
             }
@@ -252,6 +290,9 @@ public sealed partial class Manager {
         settle.Stop();focusMask=mask;Illuminate();SyncChoice();
         var keys=KeysDown(mask);
         choiceLine.Text=KeyText(String.Join(" + ",keys.Select(KeyLabel)));
+        addRoute.Content=T("mapFrom").Replace("{0}",choiceLine.Text);
+        addRoute.FontSize=addRoute.Content.ToString().Length>26?14:16;
+        addRoute.ToolTip=Tip(T("trigger")+"   "+choiceLine.Text+"\n"+T("mapHelp"));
         inspected.Children.Clear();inspectedList.ScrollToTop();
         StackPanel list;
         if(!lookupPages.TryGetValue(mask,out list)){
@@ -269,7 +310,7 @@ public sealed partial class Manager {
                 }
             }
             if(keys.Length>1){
-                if(matches.Count==0)list.Children.Add(Caption(T("mapHelp"),"Rim",16));
+                if(matches.Count==0)list.Children.Add(Caption(T("noMap"),"Rim",16));
             }else{
                 var ids=Sources(keys[0],weapon);
                 list.Children.Add(Caption(T("action")+"   ·   "+ids.Length,"Title",16));
@@ -290,10 +331,6 @@ public sealed partial class Manager {
                     line.Children.Add(name);list.Children.Add(line);
                 }
                 if(ids.Length==0)list.Children.Add(Caption("—","Rim"));
-                if(ids.Contains(0)||ids.Contains(1)){
-                    var shortcutButton=SmallButton("combo",()=>Studio(true));
-                    shortcutButton.Content=T("combo")+"   ·   "+ShortcutCaption();list.Children.Add(shortcutButton);
-                }
             }
         }
         inspected.Children.Add(list);

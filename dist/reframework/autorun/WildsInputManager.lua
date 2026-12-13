@@ -57,7 +57,7 @@ local function validRoutes(c)
         assert(r.scope=="all" or (type(r.scope)=="string" and r.scope:match("^wp%d%d$") and tonumber(r.scope:sub(3))<14),"invalid shortcut weapon")
         for _,part in ipairs({"input","output"}) do
             local codes=r[part]
-            assert(type(codes)=="table" and #codes>=1 and #codes<=3,"invalid chord size")
+            assert(type(codes)=="table" and #codes>=1 and #codes<=(part=="input" and 3 or 5),"invalid chord size")
             local once={}
             for _,b in ipairs(codes) do
                 assert(type(b)=="string" and not once[b],"repeated key")
