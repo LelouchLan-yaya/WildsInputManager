@@ -1,12 +1,31 @@
 # Wilds Input Manager
 
-**把攻击换到肩键，菜单依然照常操作。**
+**手柄自由改键 · 组合键绑定 · 集中模式左摇杆接管**
 
-《怪物猎人 荒野》与《凌越》的 Windows 手柄改键工具。可以给太刀和双剑各存一套布局，换武器时自动切换。游戏开着也能改，点「保存配置」后等管理器确认即可。
+适用于《怪物猎人 荒野》和《凌越》的 Windows 手柄改键工具。把攻击换到肩键，菜单照旧翻页。常用的组合可以绑到一颗键上。按住集中时，也能为指定招式选择左摇杆起手方向和准星恢复时机。
+
+14 种武器独立保存布局，装备后自动切换。游戏开着也能改，点「保存配置」后等管理器确认即可。
 
 [**下载 Windows 版**](https://github.com/LelouchLan-yaya/WildsInputManager/releases/latest) · [中文使用说明](dist/使用说明.md) · [English quick start](dist/Quick-start.md) · [更新记录](https://github.com/LelouchLan-yaya/WildsInputManager/releases)
 
-![荒野的 DualSense 新版布局，普通攻击换到 R1 与 L1，回避换到方框](docs/images/wilds.png)
+![手柄编辑主页，选中 R1 后在右侧查看并调整关联动作](docs/images/wilds.png)
+
+## 0.17.0 新增手柄编辑
+
+按一下手柄上的键，右侧就会列出它绑定的动作。点图中的按键可锁定选择，没接手柄也能用鼠标编辑。想按动作查找，切换到「动作列表」即可。
+
+- **常用组合攻击**　点手柄下方的「设置快捷键」，例如用 L3 同时输入两种普通攻击。R1 和 L1 仍可单独使用。
+- **自定义组合**　选择触发键，点「为 R1 添加组合键映射」等对应按钮。每条映射可用 1–3 键触发、同时输出 1–5 项，按武器和拔刀状态生效。可以选择是否保留原键功能。
+- **一键诊断**　从右上角「?」检查游戏路径、框架、脚本和保存回执。
+
+<details>
+<summary>查看 Xbox 360 五键同时输入示例</summary>
+
+![Xbox 360 原版布局示例，按下 LSB 同时输入 RB、Y、B、RT 和 LT](docs/images/combo.png)
+
+示例展示可配置的输入数量。游戏根据当前状态判定出招。映射不会按顺序自动打连招。
+
+</details>
 
 ## 先试一套布局
 
@@ -54,12 +73,14 @@
 ## 兼容性与反馈
 
 - 两款游戏的配置和招式记录分别保存。安装前请看[已测试版本与第三方说明](dist/Third-party.md)。程序未签名。
-- 0.16.2 支持分别设置《凌越》的 204 个增幅阶段。其中 186 个标为「实验」，游戏可能忽略或覆盖转向请求。新增转向和飞扑宽限仅通过离线测试，默认关闭。详见[采集说明](docs/Turn-parameters.md)。
+- 支持分别设置《凌越》的 204 个增幅阶段。其中 186 个标为「实验」，游戏可能忽略或覆盖转向请求。新增转向和飞扑宽限仅通过离线测试，默认关闭。详见[采集说明](docs/Turn-parameters.md)。
 - [提交反馈](https://github.com/LelouchLan-yaya/WildsInputManager/issues) 时请附游戏版本、手柄型号、武器、原键和目标键，以及复现步骤。请遮住截图中的账户信息和私人路径。
 
 ## English
 
 Remap controller actions for **Monster Hunter Wilds** and **Ascendance** while keeping menu navigation intact. Set a shared layout, override it per weapon and switch automatically when you equip a different weapon. Save changes while playing, adjust the two-button input window, or choose when Focus Mode regains control of your facing.
+
+**New in 0.17.0** — Select any button in the Pad editor to see its actions. Set a shortcut for both standard attacks, or map one to three triggers to as many as five simultaneous inputs. Choose whether to keep the original input. Open Diagnostics under **?** to check your installation. The new shortcuts have passed offline tests for both games and still need in-game verification.
 
 Upgrading to 0.17.0? Close the game and editor, replace the EXE and update both Lua scripts for each game. Dive grace and experimental turn stages are off by default and have only been tested offline.
 
