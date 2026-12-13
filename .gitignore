@@ -18,6 +18,7 @@
 /src/*
 !/src/*.cs
 !/src/app.manifest
+!/src/WildsInputManager.ico
 !/src/build.ps1
 !/src/Skin.xaml
 !/src/lang.json
