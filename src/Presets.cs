@@ -90,6 +90,7 @@ public sealed partial class Manager {
         if(weapon<0){
             var next=json.Deserialize<Layout>(json.Serialize(plan));
             next.weapons=data.weapons??next.weapons;next.enabled=data.enabled;
+            next.holdAttack=data.holdAttack;next.holdItem=data.holdItem;next.holdGather=data.holdGather;
             next.comboBuffer=data.comboBuffer;next.comboMs=data.comboMs;next.diveTrace=data.diveTrace;next.comboTrace=data.comboTrace;next.diveGrace=data.diveGrace;next.diveMs=data.diveMs;next.wheelMs=data.wheelMs;next.mapHoldMs=data.mapHoldMs;
             next.routes=data.routes;next.turns=data.turns;next.learnTurns=data.learnTurns;
             if(next.weapons!=null&&next.weapons.Count>0){

@@ -24,7 +24,7 @@ public sealed partial class Manager {
         if(File.GetLastWriteTimeUtc(pad)<start||File.GetLastWriteTimeUtc(turn)<start)return T("hotTimeout");
         var config=json.Deserialize<Dictionary<string,object>>(File.ReadAllText(file));
         object id;if(!config.TryGetValue("revision",out id)||String.IsNullOrEmpty(id as string))return T("hotTimeout");
-        string result=LiveResult(file,EditionName,(string)id,l.enabled&&l.comboBuffer?l.comboMs:0,l.enabled&&l.diveGrace?l.diveMs:0,ActiveRoutes(l),l.enabled?l.wheelMode:"hold",WheelThreshold(l),l.enabled&&l.diveTrace,l.enabled&&l.comboTrace);
+        string result=LiveResult(file,EditionName,(string)id,l.enabled&&l.comboBuffer?l.comboMs:0,l.enabled&&l.diveGrace?l.diveMs:0,ActiveRoutes(l),l.enabled?l.wheelMode:"hold",WheelThreshold(l),l.enabled&&l.diveTrace,l.enabled&&l.comboTrace,l);
         var report=ReceiptAt(pad);
         if(result=="mapFailed"&&report!=null&&report.routeMissing!=null&&l.routes!=null){
             var affected=report.routeMissing.Where(i=>i>0&&i<=l.routes.Count).Select(i=>l.routes[i-1].title);

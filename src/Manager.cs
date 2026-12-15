@@ -14,7 +14,7 @@ using System.Collections.Generic;
 using Microsoft.Win32;
 using System.Diagnostics;
 
-[assembly: System.Reflection.AssemblyVersion("0.20.3.0")]
+[assembly: System.Reflection.AssemblyVersion("0.21.0.0")]
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.8")]
 [assembly: System.Reflection.AssemblyProduct("Wilds Input Manager")]
 
@@ -26,6 +26,9 @@ public sealed class Layout {
     public int wheelMs{get;set;}
     public List<Manager.Route> routes{get;set;}
     public bool diveTrace{get;set;}
+    public bool holdAttack{get;set;}
+    public bool holdItem{get;set;}
+    public bool holdGather{get;set;}
     public bool comboTrace{get;set;}
     public bool diveGrace{get;set;}
     public int diveMs{get;set;}
@@ -101,6 +104,9 @@ public sealed partial class Manager : Window {
         public string wheelMode{get;set;}
         public int? wheelMs{get;set;}
         public bool diveTrace{get;set;}
+        public bool holdAttack{get;set;}
+        public bool holdItem{get;set;}
+        public bool holdGather{get;set;}
         public bool comboTrace{get;set;}
         public int? diveMs{get;set;}
         public string bufferError{get;set;}
@@ -113,7 +119,7 @@ public sealed partial class Manager : Window {
             using(var reader=new StreamReader(stream,Encoding.UTF8))return json.Deserialize<Receipt>(reader.ReadToEnd());
         }catch(Exception){return null;} // May be between writes. Try again on the next tick.
     }
-    static string LiveResult(string path,string game,string revision,int expectMs=0,int expectDive=0,int expectRoutes=0,string expectWheel="hold",int expectHold=180,bool expectTrace=false,bool expectComboTrace=false){
+    static string LiveResult(string path,string game,string revision,int expectMs=0,int expectDive=0,int expectRoutes=0,string expectWheel="hold",int expectHold=180,bool expectTrace=false,bool expectComboTrace=false,Layout assists=null){
         var pad=ReceiptAt(Path.ChangeExtension(path,"status.json"));
         if(pad==null||pad.edition!=game)return null;
         if(pad.rejectedRevision==revision)return "hotFailed";
@@ -124,6 +130,7 @@ public sealed partial class Manager : Window {
         if(turn==null||turn.edition!=game||turn.revision!=revision)return null;
         if(turn.state=="error")return "hotTurns";
         if(turn.state!=(pad.state=="off"?"off":"active"))return null;
+        if(assists!=null&&(pad.holdAttack!=(assists.enabled&&assists.holdAttack)||pad.holdItem!=(assists.enabled&&assists.holdItem)||pad.holdGather!=(assists.enabled&&assists.holdGather)))return "hotBuffer";
         if(pad.comboTrace!=expectComboTrace||pad.diveTrace!=expectTrace||(pad.wheelMode??"hold")!=expectWheel||(SharesWheelKey(expectWheel)&&pad.wheelMs!=expectHold))return "hotBuffer";
         if(!String.IsNullOrEmpty(pad.bufferError)||(pad.comboMs??0)!=expectMs||(pad.diveMs??0)!=expectDive)return "hotBuffer";
         if((pad.routeCount??0)!=expectRoutes||pad.routeMissing!=null&&pad.routeMissing.Length>0)return "mapFailed";
@@ -141,7 +148,7 @@ public sealed partial class Manager : Window {
         watching=new System.Windows.Threading.DispatcherTimer{Interval=TimeSpan.FromMilliseconds(420)};
         watching.Tick+=(o,e)=>{
             if(dirty||currentNote!=note||path!=file||game!=EditionName){StopWatching();return;}
-            var result=LiveResult(path,game,revision,expectMs,expectDive,ActiveRoutes(data),data.enabled?data.wheelMode:"hold",WheelThreshold(data),data.enabled&&data.diveTrace,data.enabled&&data.comboTrace);
+            var result=LiveResult(path,game,revision,expectMs,expectDive,ActiveRoutes(data),data.enabled?data.wheelMode:"hold",WheelThreshold(data),data.enabled&&data.diveTrace,data.enabled&&data.comboTrace,data);
             if(result==null&&elapsed.Elapsed.TotalSeconds<60)return;
             StopWatching();
             currentNote=()=>T(result??"hotTimeout");
@@ -212,6 +219,7 @@ public sealed partial class Manager : Window {
         Layout next=Preset(wheel);
         if(weapon<0){
             next.weapons=data.weapons;next.enabled=data.enabled;
+            next.holdAttack=data.holdAttack;next.holdItem=data.holdItem;next.holdGather=data.holdGather;
             next.comboBuffer=data.comboBuffer;next.comboMs=data.comboMs;next.diveTrace=data.diveTrace;next.comboTrace=data.comboTrace;next.diveGrace=data.diveGrace;next.diveMs=data.diveMs;next.wheelMs=data.wheelMs;next.mapHoldMs=data.mapHoldMs;
             next.routes=data.routes;next.turns=data.turns;next.learnTurns=data.learnTurns;
             if(next.weapons!=null&&next.weapons.Count>0){next.schema=2;next.actions=new Dictionary<string,string>();}

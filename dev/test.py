@@ -343,7 +343,51 @@ def buffer_cases(layout):
         g.advance(140)
         return config["revision"]
     g.equipped=3
+    update(holdAttack=True,holdGather=True,holdItem=True)
+    assert g.report.holdAttack and g.report.holdGather and g.report.holdItem
+    lua.execute("""
+        local c,h=diveCtrl,diveHunter
+        local m=c:call("get_MergedVirtualInput")
+        local keys=m._Keys
+        function checkHeld(want)
+            preCommand({[2]=diveCtrl})
+            local got=""
+            for _,id in ipairs({0,1,19,31,20,23}) do
+                if keys[id]._OnTrigger then got=got..id.."," end
+            end
+            assert(got==want,got.." vs "..want)
+            assert(postCommand(11)==11 and not keys[0]._OnTrigger and not keys[1]._OnTrigger)
+            assert(not keys[19]._OnTrigger and not keys[31]._OnTrigger)
+        end
+        for _,id in ipairs({0,1,19,31,20,23}) do keys[id]._On=true end
+        checkHeld("0,1,");checkHeld("0,1,")
+        keys[0]._On=false;checkHeld("1,")
+        keys[1]._IsSealed=true;checkHeld("");keys[1]._IsSealed=false
+        keys[2]._On=true;checkHeld("");keys[2]._On=false
+        h.sheathed=true;checkHeld("19,31,")
+        diveManager.style=1;checkHeld("19,31,");diveManager.style=2
+        for _,layer in ipairs({m,diveVirtual,diveRaw}) do
+            layer._SealAll=true;checkHeld("");layer._SealAll=false
+            layer._Keys[14]._On=true;checkHeld("");layer._Keys[14]._On=false
+        end
+        h.ride=true;checkHeld("");h.ride=false
+        c.owner={};checkHeld("");c.owner=nil
+        keys[31].fail=true;checkHeld("");assert(report.bufferError)
+    """)
+    update(holdGather=True)
+    lua.execute('checkHeld("19,")')
+    update(holdItem=True)
+    lua.execute('checkHeld("31,")')
     update(comboBuffer=True)
+    lua.execute("""
+        checkHeld("")
+        diveHunter.sheathed=false
+        local keys=diveCtrl:call("get_MergedVirtualInput")._Keys
+        for _,id in ipairs({0,1,19,31,20,23}) do keys[id]=diveKey() end
+        checkHeld("")
+        checkHeld=nil
+    """)
+    print("PASS: held actions, scope, rollback and hot reload",g.report.edition)
     assert g.report.comboMs==40 and not g.report.bufferError
     lua.execute("""
         edge(5,"T.","..");edge(20,"H.","..");edge(15,"HT","TT")

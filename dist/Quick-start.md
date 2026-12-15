@@ -1,8 +1,8 @@
-# Wilds Input Manager · 0.20.3
+# Wilds Input Manager · 0.21.0
 
 A community-made controller editor for Monster Hunter Wilds and Ascendance on Windows x64 with .NET Framework 4.8. The two games keep separate settings. The editor does not need to stay open during play.
 
-**Upgrading**　Close the game and editor. Extract the new ZIP and run the new EXE. Select Wilds or Ascendance, click **Update scripts…** at the bottom of the main screen, check the game folder and click **Update scripts**. Repeat for the other game if needed. Skip this step if you see **Scripts installed**. The revised combo buffer and attack-pair recorder require the 0.20.0 main Lua script. Update it even if you already use 0.19.x. Dive grace still supports up to 500 ms. Update the direction script when upgrading from 0.20.0 through 0.20.2. The main script stays at 0.20.0 and the optional framework is unchanged.
+**Upgrading**　Close the game and editor. Extract the new ZIP and run the new EXE. Select Wilds or Ascendance, click **Update scripts…** at the bottom of the main screen, check the game folder and click **Update scripts**. Repeat for the other game if needed. Skip this step if you see **Scripts installed**. The revised combo buffer and attack-pair recorder require the 0.20.0 main Lua script. Update it even if you already use 0.19.x. Dive grace still supports up to 500 ms. Update the direction script when upgrading from 0.20.0 through 0.20.2. Hold to repeat requires the 0.21.0 main script and the optional framework is unchanged.
 
 1. Extract the archive to a writable folder. Start **WildsInputManager.exe** and choose your controller. Match the numbered icon style in the game. Clear external button swaps first.
 2. Select **Wilds** or **Ascendance**. Open **Manage game** and check the installation path. If needed, locate the correct MonsterHunterWilds.exe. Close the game before installing anything.
@@ -14,6 +14,18 @@ A community-made controller editor for Monster Hunter Wilds and Ascendance on Wi
 
 6. **Recommended** opens first. Choose moves yourself or check **More moves**. Recommendations use game parameters and any comparable training records. Nothing is selected by default. Each edition uses its own actions. Hidden transitions stay inactive even with an old profile.
 7. **Dive grace** is off by default. With your weapon sheathed, sprint away from the monster. Keep the stick in that direction while sliding from Sprint to Evade. Evading no longer ends the hold early. Releasing Sprint without evading can still delay stopping. Start with 120 ms and adjust between 30 and 500 ms in 10 ms steps. At 500 ms, stopping may take an extra half second. Older scripts reject values above 250 ms. The game checks whether a dive is possible. Dive grace has been observed in Ascendance. The extra turn stages have offline tests only.
+
+## Hold to repeat and mouse controls
+
+Open **Input assists**, choose individual actions, leave **Enable remapping** on and click **Save layout**. All three options start off, including on existing layouts.
+
+- **Standard attack** — With your weapon drawn, hold either normal attack to keep trying as the game allows. Holding special attack or guard suspends this. Try it in training first, as it may affect charged moves and follow-ups.
+- **Use item** — If pressing the item button sheathes your weapon, keep holding it to use the selected item once sheathed. Release when use starts to avoid consuming more items.
+- **Gather / carve** — With your weapon sheathed, hold gather as you approach materials. This does not repeat dialogue confirmation or facility actions.
+
+Release to stop retrying. Retries pause while riding a Seikret, using the radial menu or when inputs are sealed. The game decides when actions are available. No animation cancels. Inspired by Better Input Detection for World, implemented independently. No World plugin needed. Tested in offline simulations for both games. In-game timing still needs confirmation.
+
+**Playing with mouse and keyboard?** Keep your in-game bindings. Open **Directional Control**, select moves and save. Aim with the mouse in Focus Mode and hold WASD as you start a selected move to steer it. Release movement or reach your chosen handoff point to return control to the reticle. If you rebound movement, use those keys instead. Pad remapping and shortcuts are controller-only. Hold to repeat uses merged action inputs and can also be tried with mouse and keyboard.
 
 ## Optional training diagnostics
 

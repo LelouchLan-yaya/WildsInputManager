@@ -29,6 +29,11 @@ public sealed partial class Manager {
     }
     void TestBuffer(string dir){
         data=Preset("CREATE");weapon=-1;UpdateView("tip",false);
+        foreach(var box in new[]{holdAttack,holdItem,holdGather}){
+            if(box.IsChecked==true)throw new Exception("hold default");
+            box.IsChecked=true;box.RaiseEvent(new RoutedEventArgs(CheckBox.ClickEvent));
+        }
+        if(!data.holdAttack||!data.holdGather||!data.holdItem)throw new Exception("hold toggle");
         if(chord.IsChecked==true||chordLine.Visibility!=Visibility.Collapsed||data.comboMs!=40)throw new Exception("default buffer");
         if(comboTrace.IsChecked==true||data.comboTrace||comboTraceHint.Visibility!=Visibility.Collapsed)throw new Exception("combo trace default");
         comboTrace.IsChecked=true;comboTrace.RaiseEvent(new RoutedEventArgs(CheckBox.ClickEvent));
@@ -59,6 +64,7 @@ public sealed partial class Manager {
         if(saved.learnTurns||!data.learnTurns)throw new Exception("local training trace leaked");
         data.learnTurns=false;
         if(!data.diveTrace||saved.diveTrace||!data.comboTrace||saved.comboTrace)throw new Exception("trace scope");
+        if(!saved.holdAttack||!saved.holdGather||!saved.holdItem)throw new Exception("hold persistence");
         if(!saved.diveGrace||saved.diveMs!=500||!saved.comboBuffer||saved.comboMs!=65)throw new Exception("buffer scope");
         File.WriteAllText(path,File.ReadAllText(path).Replace("\"comboMs\":65","\"comboMs\":101"));
         try{Read(path);throw new Exception("invalid buffer accepted");}catch(IOException){}
@@ -363,6 +369,11 @@ public sealed partial class Manager {
             if(LiveResult(file,EditionName,rev)!=null)throw new Exception("premature success");
             File.WriteAllText(turnStatus,json.Serialize(receipt));
             if(LiveResult(file,EditionName,rev)!="hotOK"||LiveResult(file,EditionName,"old")!=null||LiveResult(file,"wrong",rev)!=null)throw new Exception("ack");
+            var retry=new Layout{enabled=true,holdItem=true};
+            if(LiveResult(file,EditionName,rev,assists:retry)!="hotBuffer")throw new Exception("old script reported hold");
+            receipt.holdItem=true;File.WriteAllText(padStatus,json.Serialize(receipt));
+            if(LiveResult(file,EditionName,rev,assists:retry)!="hotOK")throw new Exception("hold receipt");
+            receipt.holdItem=false;File.WriteAllText(padStatus,json.Serialize(receipt));
             if(LiveResult(file,EditionName,rev,40)!="hotBuffer")throw new Exception("old script reported buffer");
             if(LiveResult(file,EditionName,rev,0,0,0,"hold",180,true)!="hotBuffer")throw new Exception("missing trace receipt");
             receipt.diveTrace=true;File.WriteAllText(padStatus,json.Serialize(receipt));

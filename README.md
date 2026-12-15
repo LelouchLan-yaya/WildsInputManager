@@ -10,6 +10,18 @@
 
 ![手柄编辑主页，选中 R1 后在右侧查看并调整关联动作](docs/images/wilds.png)
 
+## 按住连用与键鼠操作
+
+在「操作辅助」里单独勾选需要的项目，保持「启用改键」开启，点「保存配置」。三项默认都关闭，旧配置也一样。
+
+- **普通攻击**　拔刀后按住普通攻击 1 或 2，游戏允许时继续出招。特殊攻击或防御键按住时暂停。蓄力和派生手感可能改变，建议先在训练场试一项。
+- **使用道具**　如果道具键会先收刀，继续按住，收刀后会尝试使用当前道具。看到使用动作就松手，长按可能连续消耗道具。
+- **采集 / 剥取**　收刀后按住采集键走近素材。仅重试采集动作，不连续确认对话或操作设施。
+
+松手即停止重试。开快捷盘、骑乘鹭鹰龙或游戏封锁输入时暂停。游戏仍决定何时接受动作，已开始的动作不会取消。此功能借鉴《世界》的 Better Input Detection，独立实现，无需安装原插件。两款游戏均已通过离线模拟，实际响应时机仍需实机确认。
+
+**用鼠标也能接管集中吗？** 可以。保留游戏里的键鼠绑定，打开「出招方向修正」，勾选想接管的招式并保存。开集中，用鼠标瞄准，出招时按住 WASD 选方向。松开方向键或到达设定的交还时机后，方向交回准星。若改过移动键，用你实际的移动键。手柄图和快捷映射只改手柄。按住连用读取游戏合并后的动作输入，键鼠也可试用。
+
 ## 手柄编辑
 
 按一下手柄上的键，右侧就会列出它绑定的动作。点图中的按键可锁定选择，没接手柄也能用鼠标编辑。想按动作查找，切换到「动作列表」即可。
@@ -73,9 +85,9 @@ Xbox 和 Switch Pro 用 **↑** 召唤鹭鹰龙，**LB / L** 冲刺。短按 **V
 
 ## 安装
 
-**使用 0.20.3时**　请先退出游戏和管理器，解压新版并运行其中的 EXE。选择「荒野」或「凌越」，点击主页下方的「更新脚本…」，核对游戏目录后点「更新脚本」。两款游戏分别检查。显示「脚本已安装」即可跳过。从 0.19.x 升级也要更新主脚本。可在「操作辅助」勾选「记录组合键测试（本地）」，分别在关闭优化、40 和 85 毫秒下测试。测完取消勾选并保存。从 0.20.0 至 0.20.2 升级也请更新方向脚本。主脚本保留 0.20.0，内置框架保持不变。安装文件已包含在 EXE 中，无需联网。
+**升级至 0.21.0 时**　请先退出游戏和管理器，解压新版并运行其中的 EXE。选择「荒野」或「凌越」，点击主页下方的「更新脚本…」，核对游戏目录后点「更新脚本」。两款游戏分别检查。显示「脚本已安装」即可跳过。从 0.19.x 升级也要更新主脚本。可在「操作辅助」勾选「记录组合键测试（本地）」，分别在关闭优化、40 和 85 毫秒下测试。测完取消勾选并保存。从 0.20.0 至 0.20.2 升级也请更新方向脚本。按住连用需要 0.21.0 主脚本，内置框架保持不变。安装文件已包含在 EXE 中，无需联网。
 
-需要 Windows x64、.NET Framework 4.8 和 Steam 版游戏。界面支持 15 种语言，提供五套手柄图标。仅修改手柄输入。
+需要 Windows x64、.NET Framework 4.8 和 Steam 版游戏。界面支持 15 种语言，提供五套手柄图标。手柄改键与键鼠绑定相互独立。
 
 1. 在 [Releases](https://github.com/LelouchLan-yaya/WildsInputManager/releases/latest) 下载文件名以 **Unified.zip** 结尾的玩家包，解压后运行 `WildsInputManager.exe`。
 2. 选手柄和游戏。游戏内图标选同一编号，先还原 Steam Input 和手柄软件里的按键交换。
@@ -96,6 +108,18 @@ Xbox 和 Switch Pro 用 **↑** 召唤鹭鹰龙，**LB / L** 冲刺。短按 **V
 
 Remap controller actions for **Monster Hunter Wilds** and **Ascendance** while keeping menu navigation intact. Set a shared layout, override it per weapon and switch automatically when you equip a different weapon. Save changes while playing, adjust the two-button input window, or choose when Focus Mode regains control of your facing.
 
+## Hold to repeat and mouse controls
+
+Open **Input assists**, choose individual actions, leave **Enable remapping** on and click **Save layout**. All three options start off, including on existing layouts.
+
+- **Standard attack** — With your weapon drawn, hold either normal attack to keep trying as the game allows. Holding special attack or guard suspends this. Try it in training first, as it may affect charged moves and follow-ups.
+- **Use item** — If pressing the item button sheathes your weapon, keep holding it to use the selected item once sheathed. Release when use starts to avoid consuming more items.
+- **Gather / carve** — With your weapon sheathed, hold gather as you approach materials. This does not repeat dialogue confirmation or facility actions.
+
+Release to stop retrying. Retries pause while riding a Seikret, using the radial menu or when inputs are sealed. The game decides when actions are available. No animation cancels. Inspired by Better Input Detection for World, implemented independently. No World plugin needed. Tested in offline simulations for both games. In-game timing still needs confirmation.
+
+**Playing with mouse and keyboard?** Keep your in-game bindings. Open **Directional Control**, select moves and save. Aim with the mouse in Focus Mode and hold WASD as you start a selected move to steer it. Release movement or reach your chosen handoff point to return control to the reticle. If you rebound movement, use those keys instead. Pad remapping and shortcuts are controller-only. Hold to repeat uses merged action inputs and can also be tried with mouse and keyboard.
+
 **New in 0.17.0** — Select any button in the Pad editor to see its actions. Set a shortcut for both standard attacks, or map one to three triggers to as many as five simultaneous inputs. Choose whether to keep the original input. Open Diagnostics under **?** to check your installation. The new shortcuts have passed offline tests for both games and still need in-game verification.
 
 **Actions with the same default button**　The controller view shows the original button under each action. After a change, review the suggestion at the bottom. Sprint, Focus Strike and Boost action are suggested together if still on their default button. Other contexts and customized bindings start unchecked. Review new conflicts before confirming or dismiss the suggestion to keep just your edit. Common edits preserve weapon overrides.
@@ -106,7 +130,7 @@ Remap controller actions for **Monster Hunter Wilds** and **Ascendance** while k
 
 **Combo input buffer**　Start at 40 ms. The script tries to deliver both attacks on the same frame when their presses overlap within the window. Holding Guard or Focus Strike skips the wait. Single attacks may still be delayed. These changes have offline coverage only.
 
-**For the 0.20.3 release**　Close the game and editor. Extract the new ZIP and run the new EXE. Select Wilds or Ascendance, click **Update scripts…** at the bottom of the main screen, check the game folder and click **Update scripts**. Repeat for the other game if needed. Skip this step if you see **Scripts installed**. The attack-pair recorder requires the 0.20.0 main Lua script. Update it even if you already use 0.19.x. Dive grace still supports up to 500 ms. Update the direction script when upgrading from 0.20.0 through 0.20.2. The main script stays at 0.20.0 and the optional framework is unchanged. If REFramework is missing, **Install framework** offers to install both scripts at the same time. Script updates leave existing configurations and frameworks intact.
+**Upgrading to 0.21.0**　Close the game and editor. Extract the new ZIP and run the new EXE. Select Wilds or Ascendance, click **Update scripts…** at the bottom of the main screen, check the game folder and click **Update scripts**. Repeat for the other game if needed. Skip this step if you see **Scripts installed**. The attack-pair recorder requires the 0.20.0 main Lua script. Update it even if you already use 0.19.x. Dive grace still supports up to 500 ms. Update the direction script when upgrading from 0.20.0 through 0.20.2. Hold to repeat requires the 0.21.0 main script and the optional framework is unchanged. If REFramework is missing, **Install framework** offers to install both scripts at the same time. Script updates leave existing configurations and frameworks intact.
 
 In Focus, attacks normally follow the reticle. Select **Recommended** or **More moves**, check the moves you want and choose how long stick input takes priority. Suggestions are optional. Individual moves still need in-game verification. Training logging is available under **Diagnostics**.
 

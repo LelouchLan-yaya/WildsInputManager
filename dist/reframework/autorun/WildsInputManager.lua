@@ -1,7 +1,7 @@
 -- Wilds Input Manager | REFramework Lua 5.4
 -- All changes are transient, on the game's update thread. Never edit UI / keyboard tables.
 local file="WildsInputManager"
-local status={state="waiting",version="0.20.0",comboMs=0,diveMs=0}
+local status={state="waiting",version="0.21.0",comboMs=0,diveMs=0}
 local function report(s,note)
     status.state=s
     status.note=note or ""
@@ -86,6 +86,9 @@ local function parse(c)
         for name in ("PT_GLIDE_JUMP BOOST_WEAPON_OFF BOOST_WEAPON_OFF_DASH BOOST_ONOFF_L BOOST_ONOFF_R BOOST_TRIGGER EX_LOBBY512_DODGE SWIM_DASH STORY_SKIP"):gmatch("%S+") do extended[name]="Ascendance" end
     end
     assert((c.schema==1 or c.schema==2) and type(c.enabled)=="boolean" and type(c.share)=="boolean","invalid config")
+    for _,field in ipairs({"holdAttack","holdItem","holdGather"}) do
+        assert(c[field]==nil or type(c[field])=="boolean","invalid "..field)
+    end
     assert(c.comboBuffer==nil or type(c.comboBuffer)=="boolean","invalid buffer flag")
     assert(c.comboTrace==nil or type(c.comboTrace)=="boolean","invalid attack log flag")
     assert(c.diveTrace==nil or type(c.diveTrace)=="boolean","invalid dive test flag")
@@ -438,6 +441,7 @@ local installed,pending,sprint,radial=false,nil,nil,nil
 local function bufferFailure(err)
     pending,sprint=nil,nil
     radial,status.wheelMode,status.wheelMs=nil,"hold",0
+    status.holdAttack,status.holdGather,status.holdItem=false,false,false
     status.comboMs,status.diveMs=0,0
     status.bufferError=tostring(err)
     report(status.state,status.note)
@@ -458,6 +462,13 @@ local function restoreEdge(s)
     end
     if problem then error(problem) end
 end
+local function rememberFields(s,k,saved)
+    if s.edge then
+        s.more=s.more or {}
+        s.more[#s.more+1]={edge=s.edge,fields=s.fields}
+    end
+    s.edge,s.fields=k,saved
+end
 local function override(s,k,state,analog)
     local trigger=state=="press"
     local on=trigger or state=="hold"
@@ -469,11 +480,7 @@ local function override(s,k,state,analog)
         assert(type(old)==type(value),"unsupported pad field "..name)
         if old~=value then saved[name]=old end
     end
-    if s.edge then
-        s.more=s.more or {}
-        s.more[#s.more+1]={edge=s.edge,fields=s.fields}
-    end
-    s.edge,s.fields=k,saved
+    rememberFields(s,k,saved)
     for name in pairs(saved) do k:set_field(name,fields[name]) end
     assert(k:call("get_On")==on and k:call("get_OnTrigger")==trigger,"cannot stage pad input")
 end
@@ -1460,7 +1467,61 @@ local function afterMerge(ret)
     end
     return ret
 end
+-- Retry held actions only during local command evaluation. Never queue a
+-- press across calls or alter raw bindings, release flags or charge values.
+local function heldCommands(args,s)
+    local c=sdk.to_managed_object(args[2])
+    if not c or c._IsPcOnly then return end
+    local h=masterHunter()
+    if not h or c:call("get_Character")~=h or h:call("get_IsPorterRiding") then return end
+    local drawn=h:call("get_IsWeaponOn")
+    if drawn and (not status.holdAttack or pending) then return end
+    if not drawn and not (status.holdGather or status.holdItem) then return end
+    local m,v=c:call("get_MergedVirtualInput"),c:call("get_VirtualInput")
+    local mgr=sdk.get_managed_singleton("app.GameInputManager")
+    local p=mgr and mgr:call("get_PlayerInput")
+    if not m or not v or not p or m==v or m==p or p==v then return end
+    local ids=st.pad
+    for _,layer in ipairs({m,v,p}) do
+        local keys=layer._Keys
+        if layer._SealAll or not keys or keys:get_size()<=ids.ITEM then return end
+        local wheel=keys[ids.ITEM_SLIDER_OPEN]
+        if not wheel or wheel:call("get_On") or wheel:call("get_OnTrigger") then return end
+    end
+    local function retry(id)
+        local k=m._Keys[id]
+        if not k or k._IsSealed or k==v._Keys[id] or k==p._Keys[id] or k._OffTrigger
+            or not k:call("get_On") or k:call("get_OnTrigger") then return end
+        local old=k:get_field("_OnTrigger")
+        assert(type(old)=="boolean","unsupported trigger")
+        if old then return end
+        rememberFields(s,k,{_OnTrigger=old})
+        k:set_field("_OnTrigger",true)
+        assert(k:call("get_OnTrigger"),"cannot stage held input")
+    end
+    if drawn then
+        if not specialHeld(m._Keys,ids) then
+            retry(ids.ATTACK_00)
+            retry(ids.ATTACK_01)
+        end
+    else
+        if status.holdGather then retry(ids.POP) end
+        if status.holdItem then retry(ids.ITEM) end
+    end
+end
+local function beforeHeld(args)
+    if not (status.holdAttack or status.holdItem or status.holdGather) or not st or not st.done
+        or halt or previous or not cfg or not cfg.enabled or status.bufferError then return end
+    local s=thread.get_hook_storage()
+    local ok,err=pcall(heldCommands,args,s)
+    if not ok then
+        local restored,why=pcall(restoreEdge,s)
+        bufferFailure(restored and err or why)
+    end
+end
 local function configureBuffer()
+    status.holdAttack,status.holdGather,status.holdItem=false,false,false
+    local retryHeld=cfg.holdAttack or cfg.holdGather or cfg.holdItem
     radial,status.wheelMode,status.wheelMs=nil,"hold",0
     pending,sprint=nil,nil
     status.comboMs,status.diveMs,status.bufferError=0,0,nil
@@ -1472,7 +1533,7 @@ local function configureBuffer()
     resetTraceSample()
     diveDirty,nextDiveReport=false,0
     compileRoutes()
-    if not cfg.enabled or not (cfg.comboBuffer or cfg.comboTrace or cfg.diveGrace or cfg.diveTrace or cfg.wheelMode~="hold" or #routes>0) then return end
+    if not cfg.enabled or not (retryHeld or cfg.comboBuffer or cfg.comboTrace or cfg.diveGrace or cfg.diveTrace or cfg.wheelMode~="hold" or #routes>0) then return end
     local ok,err=pcall(function()
         if not installed then
             local controller=assert(sdk.find_type_definition("app.cPlayerCommandController"),"controller unavailable")
@@ -1483,12 +1544,13 @@ local function configureBuffer()
             sdk.hook(method,beforeMerge,afterMerge)
             installed=true
         end
-        if (cfg.diveGrace or cfg.diveTrace or cfg.comboTrace or cfg.comboBuffer) and not commandInstalled then
+        if (retryHeld or cfg.diveGrace or cfg.diveTrace or cfg.comboTrace or cfg.comboBuffer) and not commandInstalled then
             local controller=sdk.find_type_definition("app.cPlayerCommandController")
             local command=assert(controller:get_method("updateCommand"),"command evaluation unavailable")
             sdk.hook(command,function(args)
                 beforeCommand(args)
                 beforePairCommand(args)
+                beforeHeld(args)
                 if traceOn() then traceGuard(traceCommand,args) end
                 if status.comboTrace and cfg and cfg.comboTrace and st and st.done and not previous and not halt and not status.bufferError then
                     guardPair(pairCommand,args)
@@ -1501,6 +1563,9 @@ local function configureBuffer()
     if ok then
         status.wheelMode=cfg.wheelMode
         status.wheelMs=cfg.wheelMode=="tapWheel" and cfg.mapHoldMs or cfg.wheelMode=="split" and cfg.wheelMs or 0
+        status.holdAttack=cfg.holdAttack==true
+        status.holdItem=cfg.holdItem==true
+        status.holdGather=cfg.holdGather==true
         status.comboMs=cfg.comboBuffer and cfg.comboMs or 0
         status.comboTrace=cfg.comboTrace==true
         status.diveMs=cfg.diveGrace and cfg.diveMs or 0

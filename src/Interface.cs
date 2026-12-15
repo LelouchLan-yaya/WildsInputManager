@@ -16,7 +16,24 @@ public sealed partial class Manager{
     readonly Slider chordDelay=new Slider{Minimum=10,Maximum=100,SmallChange=5,LargeChange=10,TickFrequency=5,
         IsSnapToTickEnabled=true,Height=33,IsMoveToPointEnabled=true,FlowDirection=FlowDirection.LeftToRight};
     readonly GameLabel chordValue=Tone("",17,"Glow");
+    readonly CheckBox holdAttack=new CheckBox(),holdItem=new CheckBox(),holdGather=new CheckBox();
+    readonly GameLabel holdHint=Caption("","Rim",15);
     void BuildChord(){
+        translations.Add(()=>{
+            holdAttack.Content=T("holdLabel")+" · "+T("attack");
+            holdItem.Content=T("holdLabel")+" · "+T("item");
+            holdGather.Content=T("holdLabel")+" · "+T("n6");
+            holdHint.Text=T("holdHelp");
+        });
+        foreach(var box in new[]{holdAttack,holdItem,holdGather}){
+            box.Margin=new Thickness(7,5,0,1);box.FontSize=16;
+            box.Click+=(s,e)=>{
+                data.holdAttack=holdAttack.IsChecked==true;
+                data.holdItem=holdItem.IsChecked==true;
+                data.holdGather=holdGather.IsChecked==true;
+                UpdateView("changed");
+            };
+        }
         chordValue.Width=79;chordValue.TextAlignment=TextAlignment.Right;
         chordValue.FlowDirection=FlowDirection.LeftToRight;
         Right(chordLine,chordValue);
@@ -52,6 +69,10 @@ public sealed partial class Manager{
     void SyncChord(){
         comboTraceHint.Text=ComboTraceHelp();comboTrace.ToolTip=Tip(comboTraceHint.Text);
         SyncDive();
+        holdAttack.IsEnabled=holdItem.IsEnabled=holdGather.IsEnabled=data.enabled;
+        holdAttack.IsChecked=data.holdAttack;
+        holdItem.IsChecked=data.holdItem;
+        holdGather.IsChecked=data.holdGather;
         comboTrace.IsEnabled=data.enabled;comboTrace.IsChecked=data.comboTrace;
         comboTrace.Opacity=data.enabled?1:.52;
         comboTraceHint.Visibility=data.enabled&&data.comboTrace?Visibility.Visible:Visibility.Collapsed;
@@ -306,6 +327,11 @@ public sealed partial class Manager{
         wheelSettings.Padding=new Thickness(6,3,6,3);
         wheelSettings.SetResourceReference(Button.ForegroundProperty,"Title");
         assistContent.Children.Add(wheelSettings);
+        assistContent.Children.Add(holdAttack);
+        assistContent.Children.Add(holdItem);
+        assistContent.Children.Add(holdGather);
+        holdHint.Margin=new Thickness(12,4,4,6);
+        assistContent.Children.Add(holdHint);
         foreach(var cb in new[]{enable,chord,dive,motion}){
             cb.Margin=new Thickness(7,5,0,1);cb.FontSize=17;
             if(cb==enable){side.Children.Add(assistance);side.Children.Add(cb);side.Children.Add(assistContent);}
