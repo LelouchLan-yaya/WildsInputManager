@@ -41,7 +41,7 @@ public sealed partial class Manager {
     }
     static bool PathReserved(string path){
         return targets.Any(r=>new[]{ConfigPath(r),ConfigPath(r)+".bak",Path.ChangeExtension(ConfigPath(r),"status.json"),
-            Path.ChangeExtension(ConfigPath(r),"combo.json"),Path.ChangeExtension(ConfigPath(r),"dive.json"),Path.ChangeExtension(ConfigPath(r),"turns.status.json"),Path.ChangeExtension(ConfigPath(r),"moves.json")}.Any(x=>SamePath(x,path)));
+            Path.ChangeExtension(ConfigPath(r),"paddles.json"),Path.ChangeExtension(ConfigPath(r),"combo.json"),Path.ChangeExtension(ConfigPath(r),"dive.json"),Path.ChangeExtension(ConfigPath(r),"turns.status.json"),Path.ChangeExtension(ConfigPath(r),"moves.json")}.Any(x=>SamePath(x,path)));
     }
     void InitEditions(string test){
         sandbox=test!=null;
@@ -74,7 +74,7 @@ public sealed partial class Manager {
     bool Linked(){return installState=="scriptsReady";}
     void ReloadTarget(){
         light.Stop();weapon=-1;dirty=false;
-        string note=ReadEdition();
+        string note=ReadEdition();ConfigureExtras();
         Palette(edition==1);
         displayCode=null;
         Localize(languages.SelectedIndex);

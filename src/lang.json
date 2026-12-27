@@ -1,5 +1,13 @@
 {
   "en": {
+    "unbound": "Unbound",
+    "unbindHelp": "Select Unbound to clear one action. Other actions on that button stay bound.",
+    "tapDash": "Hold to dash",
+    "dashHelp": "Use the same button for dash and evade. A tap evades or crouches at rest. A hold only dashes. Dive grace pauses on this button. Picking a key rebinds all three actions. Turning this off keeps the bindings.",
+    "paddles": "Learn paddle",
+    "paddleHelp": "Press an independent paddle. Keep the manager open for Edge or HID. A mirrored button cannot be distinguished. If supported, assign F13–F24 in the device app and select it as the trigger.",
+    "wheelChord": "Radial menu chord",
+    "wheelChordHelp": "Hold the trigger buttons together to open the radial menu. Release to close. Use it as the only output.",
     "wheelSettings": "Radial menu controls",
     "wheel_hold": "Hold",
     "wheel_toggle": "Toggle",
@@ -368,6 +376,14 @@
     "turnCustom": "Keep timing"
   },
   "zh-hans": {
+    "unbound": "未绑定",
+    "unbindHelp": "选择「未绑定」只清除这个动作，同键的其他动作保持不变。",
+    "tapDash": "长按冲刺",
+    "dashHelp": "冲刺与回避同键时生效。轻按移动回避、静止蹲下，长按只冲刺。此时暂停飞扑宽限。选键会同时修改下方三个动作，关闭选项保留键位。",
+    "paddles": "学习背键",
+    "paddleHelp": "请按下独立背键。使用 Edge 或 HID 背键时请保持管理器运行。仅复制普通键的背键无法单独识别。若厂商软件支持，可将背键设为 F13–F24，再在触发键中选同一个键。",
+    "wheelChord": "组合键开盘",
+    "wheelChordHelp": "同时按住触发键打开快捷盘，松开关闭。快捷盘须作为唯一输出。",
     "wheelSettings": "快捷盘操作",
     "wheel_hold": "按住开启",
     "wheel_toggle": "单击切换",
@@ -736,6 +752,14 @@
     "turnCustom": "保留原时长"
   },
   "zh-hant": {
+    "unbound": "未綁定",
+    "unbindHelp": "選擇「未綁定」只會清除此動作，同鍵的其他動作不變。",
+    "tapDash": "長按衝刺",
+    "dashHelp": "衝刺與迴避同鍵時生效。輕按時移動迴避、靜止蹲下，長按只衝刺。此時暫停飛撲寬限。選鍵會修改下方三個動作，關閉選項保留按鍵。",
+    "paddles": "學習背鍵",
+    "paddleHelp": "請按下獨立背鍵。使用 Edge 或 HID 背鍵時請保持管理器執行。僅複製一般按鍵的背鍵無法單獨辨識。若原廠軟體支援，可設為 F13–F24，再選相同觸發鍵。",
+    "wheelChord": "組合鍵開啟快捷盤",
+    "wheelChordHelp": "同時按住觸發鍵開啟快捷盤，放開關閉。快捷盤須為唯一輸出。",
     "wheelSettings": "快捷盤操作",
     "wheel_hold": "按住開啟",
     "wheel_toggle": "單擊切換",
@@ -1104,6 +1128,14 @@
     "turnCustom": "保留原時長"
   },
   "ja": {
+    "unbound": "割り当てなし",
+    "unbindHelp": "「割り当てなし」でこの操作だけを解除します。同じボタンの他の操作は変わりません。",
+    "tapDash": "長押しでダッシュ",
+    "dashHelp": "回避とダッシュが同じボタンの時に有効。短押しで移動中は回避、停止中はしゃがみ、長押しでダッシュ。緊急回避の猶予は休止。選択したボタンを下の3操作に割り当てます。オフにしても割り当ては残ります。",
+    "paddles": "背面ボタンの登録",
+    "paddleHelp": "独立した背面ボタンを押します。Edge・HID は管理ツールを起動したままにしてください。通常ボタンと同じ信号は区別できません。対応機器では専用アプリで F13–F24 を割り当て、同じキーを選べます。",
+    "wheelChord": "同時押しでショートカット",
+    "wheelChordHelp": "同時に押している間だけショートカットを開きます。他の出力と併用できません。",
     "wheelSettings": "ショートカット操作",
     "wheel_hold": "長押し",
     "wheel_toggle": "切り替え",
@@ -1472,6 +1504,14 @@
     "turnCustom": "元の時間"
   },
   "ko": {
+    "unbound": "할당 해제",
+    "unbindHelp": "이 동작만 해제합니다. 같은 버튼의 다른 동작은 유지됩니다.",
+    "tapDash": "길게 눌러 대시",
+    "dashHelp": "대시와 회피가 같은 버튼일 때 적용됩니다. 짧게 누르면 이동 중 회피, 정지 시 앉기, 길게 누르면 대시만 합니다. 긴급 회피 유예는 중지됩니다. 버튼을 고르면 세 동작이 변경되며 꺼도 할당은 유지됩니다.",
+    "paddles": "후면 버튼 등록",
+    "paddleHelp": "독립 후면 버튼을 누르세요. Edge 또는 HID 사용 시 관리자를 켜 두세요. 일반 버튼을 복제한 신호는 구분할 수 없습니다. 지원되는 경우 제조사 앱에서 F13–F24로 지정한 뒤 같은 키를 선택하세요.",
+    "wheelChord": "동시 입력으로 숏컷 열기",
+    "wheelChordHelp": "버튼을 동시에 누르고 있으면 숏컷이 열리고 놓으면 닫힙니다. 다른 출력과 함께 쓸 수 없습니다.",
     "wheelSettings": "숏컷 조작",
     "wheel_hold": "길게 누르기",
     "wheel_toggle": "전환",
@@ -1840,6 +1880,14 @@
     "turnCustom": "기존 시간"
   },
   "fr": {
+    "unbound": "Non attribué",
+    "unbindHelp": "Seule cette action sera dissociée. Les autres actions du bouton restent intactes.",
+    "tapDash": "Maintenir pour courir",
+    "dashHelp": "Même touche pour courir et esquiver. Un appui bref esquive ou accroupit à l’arrêt. Maintenir fait courir. Délai de plongeon suspendu. La touche choisie remplace les trois affectations, même après désactivation.",
+    "paddles": "Détecter la palette",
+    "paddleHelp": "Appuyez sur une palette indépendante. Laissez le gestionnaire ouvert pour Edge et HID. Une copie de touche est indiscernable. Si possible, affectez F13–F24 dans l’appli du fabricant et choisissez la même touche ici.",
+    "wheelChord": "Raccourci du menu radial",
+    "wheelChordHelp": "Maintenez les touches ensemble pour ouvrir le menu radial. Relâchez pour fermer. Utilisez cette sortie seule.",
     "wheelSettings": "Menu radial",
     "wheel_hold": "Maintenir",
     "wheel_toggle": "Basculer",
@@ -2208,6 +2256,14 @@
     "turnCustom": "Durée actuelle"
   },
   "de": {
+    "unbound": "Nicht belegt",
+    "unbindHelp": "Nur diese Aktion wird entfernt. Andere Belegungen der Taste bleiben bestehen.",
+    "tapDash": "Halten zum Sprinten",
+    "dashHelp": "Bei gleicher Taste für Sprint und Ausweichen gilt kurzes Tippen zum Ausweichen oder Hocken im Stand, Halten zum Sprinten. Hechtsprungkulanz pausiert. Die Auswahl ändert alle drei Belegungen, auch nach dem Ausschalten.",
+    "paddles": "Rücktaste erkennen",
+    "paddleHelp": "Separate Rücktaste drücken. Für Edge oder HID den Manager geöffnet lassen. Gespiegelte Tasten sind nicht unterscheidbar. Falls möglich, in der Geräte-App F13–F24 zuweisen und hier dieselbe Taste wählen.",
+    "wheelChord": "Ringmenü per Tastenkombi",
+    "wheelChordHelp": "Tasten zusammen halten, um das Ringmenü zu öffnen. Zum Schließen loslassen. Nur als einzige Ausgabe möglich.",
     "wheelSettings": "Kreismenü",
     "wheel_hold": "Halten",
     "wheel_toggle": "Umschalten",
@@ -2576,6 +2632,14 @@
     "turnCustom": "Bisherige Dauer"
   },
   "es": {
+    "unbound": "Sin asignar",
+    "unbindHelp": "Solo se quita esta acción. Las demás acciones del botón se mantienen.",
+    "tapDash": "Mantener para correr",
+    "dashHelp": "Con correr y esquivar en el mismo botón, toca para esquivar o agacharte en reposo. Mantén para correr. Se pausa el margen del salto evasivo. El botón elegido se asigna a las tres acciones incluso si desactivas la opción.",
+    "paddles": "Detectar palanca trasera",
+    "paddleHelp": "Pulsa un botón trasero independiente. Mantén abierto el gestor para Edge o HID. No se distinguen botones duplicados. Si es posible, asigna F13–F24 en la aplicación del fabricante y elige la misma tecla aquí.",
+    "wheelChord": "Atajo del menú radial",
+    "wheelChordHelp": "Mantén los botones pulsados a la vez para abrir el menú radial. Suelta para cerrar. Debe ser la única salida.",
     "wheelSettings": "Menú radial",
     "wheel_hold": "Mantener",
     "wheel_toggle": "Alternar",
@@ -2944,6 +3008,14 @@
     "turnCustom": "Tiempo actual"
   },
   "es419": {
+    "unbound": "Sin asignar",
+    "unbindHelp": "Solo se quita esta acción. Las demás acciones del botón se mantienen.",
+    "tapDash": "Mantener para correr",
+    "dashHelp": "Con correr y esquivar en el mismo botón, toca para esquivar o agacharte en reposo. Mantén para correr. Se pausa el margen del salto evasivo. El botón elegido se asigna a las tres acciones incluso si desactivas la opción.",
+    "paddles": "Detectar palanca trasera",
+    "paddleHelp": "Pulsa un botón trasero independiente. Mantén abierto el gestor para Edge o HID. No se distinguen botones duplicados. Si es posible, asigna F13–F24 en la aplicación del fabricante y elige la misma tecla aquí.",
+    "wheelChord": "Atajo del menú radial",
+    "wheelChordHelp": "Mantén los botones pulsados a la vez para abrir el menú radial. Suelta para cerrar. Debe ser la única salida.",
     "wheelSettings": "Menú radial",
     "wheel_hold": "Mantener",
     "wheel_toggle": "Alternar",
@@ -3312,6 +3384,14 @@
     "turnCustom": "Tiempo actual"
   },
   "it": {
+    "unbound": "Non assegnato",
+    "unbindHelp": "Rimuove solo questa azione. Le altre azioni del tasto restano invariate.",
+    "tapDash": "Tieni premuto per correre",
+    "dashHelp": "Con corsa e schivata sullo stesso tasto, premi brevemente per schivare o accovacciarti da fermo. Tieni premuto per correre. Tolleranza tuffo sospesa. Il tasto scelto resta assegnato alle tre azioni anche dopo la disattivazione.",
+    "paddles": "Rileva tasto posteriore",
+    "paddleHelp": "Premi un tasto posteriore indipendente. Tieni aperto il gestore per Edge o HID. I tasti duplicati non sono distinguibili. Se possibile, assegna F13–F24 nell’app del produttore e scegli lo stesso tasto qui.",
+    "wheelChord": "Menu radiale con più tasti",
+    "wheelChordHelp": "Tieni premuti insieme i tasti per aprire il menu radiale. Rilascia per chiudere. Deve essere l’unica uscita.",
     "wheelSettings": "Menu radiale",
     "wheel_hold": "Tieni premuto",
     "wheel_toggle": "Alterna",
@@ -3680,6 +3760,14 @@
     "turnCustom": "Durata attuale"
   },
   "ru": {
+    "unbound": "Не назначено",
+    "unbindHelp": "Снимает назначение только с этого действия. Другие действия кнопки сохраняются.",
+    "tapDash": "Удерживать для бега",
+    "dashHelp": "Если бег и уклонение на одной кнопке, короткое нажатие даёт уклонение или приседание на месте, удержание — бег. Запас времени для прыжка отключён. Выбранная кнопка останется у всех трёх действий и после отключения.",
+    "paddles": "Определить лепесток",
+    "paddleHelp": "Нажмите независимый лепесток. Для Edge и HID оставьте программу открытой. Дубли кнопок неразличимы. Если возможно, назначьте F13–F24 в приложении устройства и выберите ту же клавишу здесь.",
+    "wheelChord": "Комбинация для меню",
+    "wheelChordHelp": "Удерживайте кнопки вместе для открытия кругового меню. Отпустите, чтобы закрыть. Нельзя совмещать с другими выходами.",
     "wheelSettings": "Круговое меню",
     "wheel_hold": "Удержание",
     "wheel_toggle": "Переключение",
@@ -4048,6 +4136,14 @@
     "turnCustom": "Прежнее время"
   },
   "pl": {
+    "unbound": "Nieprzypisane",
+    "unbindHelp": "Usuwa przypisanie tylko tej akcji. Inne akcje przycisku pozostają bez zmian.",
+    "tapDash": "Przytrzymaj, by biec",
+    "dashHelp": "Gdy sprint i unik mają ten sam przycisk, stuknij, by wykonać unik lub kucnąć w miejscu. Przytrzymaj, by biec. Tolerancja skoku jest zawieszona. Wybrany przycisk pozostanie dla trzech akcji po wyłączeniu opcji.",
+    "paddles": "Wykryj łopatkę",
+    "paddleHelp": "Naciśnij niezależną łopatkę. Dla Edge i HID pozostaw menedżer otwarty. Kopii przycisku nie da się rozróżnić. Jeśli to możliwe, przypisz F13–F24 w aplikacji producenta i wybierz tutaj ten sam klawisz.",
+    "wheelChord": "Skrót menu kołowego",
+    "wheelChordHelp": "Przytrzymaj przyciski razem, aby otworzyć menu kołowe. Puść, aby zamknąć. To musi być jedyne wyjście.",
     "wheelSettings": "Menu kołowe",
     "wheel_hold": "Przytrzymaj",
     "wheel_toggle": "Przełącz",
@@ -4416,6 +4512,14 @@
     "turnCustom": "Obecny czas"
   },
   "pt-br": {
+    "unbound": "Sem atribuição",
+    "unbindHelp": "Remove só esta ação. As demais ações do botão são mantidas.",
+    "tapDash": "Segure para correr",
+    "dashHelp": "Com corrida e esquiva no mesmo botão, toque para esquivar ou agachar quando estiver parado. Segure para correr. A tolerância de mergulho é pausada. O botão escolhido continua nas três ações mesmo após desativar.",
+    "paddles": "Detectar botão traseiro",
+    "paddleHelp": "Pressione um botão traseiro independente. Para Edge ou HID, mantenha o gerenciador aberto. Botões duplicados são indistinguíveis. Se possível, atribua F13–F24 no aplicativo do fabricante e escolha a mesma tecla aqui.",
+    "wheelChord": "Atalho do menu radial",
+    "wheelChordHelp": "Segure os botões juntos para abrir o menu radial. Solte para fechar. Deve ser a única saída.",
     "wheelSettings": "Menu radial",
     "wheel_hold": "Segurar",
     "wheel_toggle": "Alternar",
@@ -4784,6 +4888,14 @@
     "turnCustom": "Tempo atual"
   },
   "ar": {
+    "unbound": "غير معيّن",
+    "unbindHelp": "يلغي تعيين هذا الإجراء فقط. تبقى الإجراءات الأخرى للزر كما هي.",
+    "tapDash": "ضغط مطوّل للركض",
+    "dashHelp": "عند مشاركة الزر بين الركض والتفادي، اضغط سريعًا للتفادي أو الانحناء عند الثبات، ومطولًا للركض. تتوقف مهلة القفز. يبقى الزر المختار للإجراءات الثلاثة حتى بعد تعطيل الخيار.",
+    "paddles": "تعرّف على زر خلفي",
+    "paddleHelp": "اضغط زرًا خلفيًا مستقلًا. أبقِ البرنامج مفتوحًا مع Edge أو HID. لا يمكن تمييز الأزرار المكررة. إن أمكن، عيّن F13–F24 في تطبيق الجهاز واختر المفتاح نفسه هنا.",
+    "wheelChord": "اختصار القائمة الدائرية",
+    "wheelChordHelp": "اضغط مطولًا على الأزرار معًا لفتح القائمة الدائرية واتركها للإغلاق. يجب أن تكون المخرج الوحيد.",
     "wheelSettings": "القائمة الدائرية",
     "wheel_hold": "ضغط مطوّل",
     "wheel_toggle": "تبديل",
@@ -5152,6 +5264,14 @@
     "turnCustom": "المدة السابقة"
   },
   "th": {
+    "unbound": "ไม่กำหนด",
+    "unbindHelp": "ลบเฉพาะคำสั่งนี้ คำสั่งอื่นบนปุ่มเดิมจะยังอยู่",
+    "tapDash": "กดค้างเพื่อวิ่ง",
+    "dashHelp": "เมื่อวิ่งและหลบใช้ปุ่มเดียวกัน แตะเพื่อหลบหรือย่อตัวเมื่อยืนนิ่ง กดค้างเพื่อวิ่ง ระบบพักช่วงผ่อนผันการพุ่งหลบ ปุ่มที่เลือกจะกำหนดให้ทั้งสามคำสั่งและคงไว้แม้ปิดตัวเลือก",
+    "paddles": "ตรวจจับปุ่มหลัง",
+    "paddleHelp": "กดปุ่มหลังแบบอิสระ เปิดโปรแกรมไว้เมื่อใช้ Edge หรือ HID ปุ่มที่ส่งสัญญาณซ้ำจะแยกไม่ได้ หากรองรับ ให้ตั้ง F13–F24 ในแอปของผู้ผลิตแล้วเลือกปุ่มเดียวกันที่นี่",
+    "wheelChord": "ปุ่มลัดเมนูวงกลม",
+    "wheelChordHelp": "กดปุ่มพร้อมกันค้างไว้เพื่อเปิดเมนูวงกลม ปล่อยเพื่อปิด ต้องเป็นเอาต์พุตเดียวเท่านั้น",
     "wheelSettings": "เมนูวงกลม",
     "wheel_hold": "กดค้าง",
     "wheel_toggle": "กดสลับ",

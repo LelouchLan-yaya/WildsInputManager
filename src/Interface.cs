@@ -138,6 +138,9 @@ public sealed partial class Manager{
     }
     void OpenWheel(){
         var p=PanelBase("wheelSettings");
+        p.Children.Add(SmallButton("wheelChord",()=>{HidePanel();Studio(false,new string[0],null,false,null,true);}));
+        p.Children.Add(Caption(T("wheelChordHelp"),"Rim",15));
+        p.Children.Add(Filigree());
         var current=Effective(data,14,weapon);
         var keys=VisibleChoices(14).Where(x=>routeKeys.Contains(x)||x==current).ToArray();
         var mode=Selection(WheelModes.Select(WheelModeLabel).ToArray(),Array.IndexOf(WheelModes,data.wheelMode));
@@ -327,6 +330,10 @@ public sealed partial class Manager{
         wheelSettings.Padding=new Thickness(6,3,6,3);
         wheelSettings.SetResourceReference(Button.ForegroundProperty,"Title");
         assistContent.Children.Add(wheelSettings);
+        dashSettings=Btn("tapDash",OpenDash);
+        dashSettings.Margin=wheelSettings.Margin;dashSettings.MinHeight=38;dashSettings.Padding=wheelSettings.Padding;
+        dashSettings.SetResourceReference(Button.ForegroundProperty,"Title");
+        assistContent.Children.Add(dashSettings);
         assistContent.Children.Add(holdAttack);
         assistContent.Children.Add(holdItem);
         assistContent.Children.Add(holdGather);

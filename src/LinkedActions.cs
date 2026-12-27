@@ -44,6 +44,7 @@ public sealed partial class Manager {
         var old=Effective(data,id,weapon);
         Assign(data,id,target,weapon);
         UpdateView(()=>names[id]+"  →  "+KeyText(KeyLabel(target)));
+        if(target=="NONE")return null;
         var peers=OtherDefaults(id,target);
         if(peers.Length==0)return null;
         var model=data;int scope=weapon,game=edition;long rev=bindingRevision;

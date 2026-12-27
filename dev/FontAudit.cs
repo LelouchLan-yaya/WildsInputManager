@@ -106,6 +106,9 @@ public sealed partial class Manager{
       bool previousTrace=data.comboTrace,previousDive=data.diveTrace;
       data.comboTrace=data.diveTrace=true;SyncChord();CheckView("combo-trace");
       data.comboTrace=previousTrace;data.diveTrace=previousDive;SyncChord();HidePanel();
+      OpenDash();CheckView("tap-dash");HidePanel();
+      Studio(false,null,null,true);CheckView("shortcut-list");HidePanel();
+      Studio(false,new[]{"R2","EDGE_L"},null,false,null,true);CheckView("paddles");HidePanel();
       OpenWheel();CheckView("wheel");
       ControlsOf<ComboBox>(overlay).Single(b=>b.Name=="WheelKey").SelectedIndex=0;
       CheckView("wheel-changes");

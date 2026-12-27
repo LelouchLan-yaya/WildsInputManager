@@ -1,8 +1,24 @@
-# Wilds Input Manager · 0.21.0
+# Wilds Input Manager · 0.22.0
 
-A community-made controller editor for Monster Hunter Wilds and Ascendance on Windows x64 with .NET Framework 4.8. The two games keep separate settings. The editor does not need to stay open during play.
+A community-made controller editor for Monster Hunter Wilds and Ascendance on Windows x64 with .NET Framework 4.8. The two games keep separate settings. The editor can close during play unless you use direct Edge or HID paddle input.
 
-**Upgrading**　Close the game and editor. Extract the new ZIP and run the new EXE. Select Wilds or Ascendance, click **Update scripts…** at the bottom of the main screen, check the game folder and click **Update scripts**. Repeat for the other game if needed. Skip this step if you see **Scripts installed**. The revised combo buffer and attack-pair recorder require the 0.20.0 main Lua script. Update it even if you already use 0.19.x. Dive grace still supports up to 500 ms. Update the direction script when upgrading from 0.20.0 through 0.20.2. Hold to repeat requires the 0.21.0 main script and the optional framework is unchanged.
+**Upgrading** — Close the game and old manager. Extract and launch the new EXE. Check the game folder and update scripts for each game separately. These controls require the 0.22.0 main script. The framework and direction script are unchanged.
+
+## 0.22.0 preview controls
+
+**Radial menu chord** — Open **Input assists → Radial menu controls → Radial menu chord**. Choose two or three triggers, apply and save. Hold all triggers to open, release any to close. This defaults to both weapon states. Keep the original wheel key out of the chord and use Radial Menu as the only output. The original single-button mode remains available. Keep original input sends both actions. Even with this option off, the first button can act before the chord is complete.
+
+**Unbound** — Use the action list to clear or restore individual bindings such as Call Seikret and Reset Camera. Other actions on the same button remain intact. Confirm, cancel, radial menu, map and the paired skip binding keep their inputs. Common and weapon-specific bindings remain independent.
+
+**Hold to dash** — Off by default. Open **Input assists → Hold to dash**. Choose a button such as B or Circle to bind evade, crouch and dash together in the selected scope. Check the three changes before applying. Leave the selector at “—” to use existing shared bindings. The switch and threshold apply to this game's layout, only where dash and evade share a button. Release before 180 ms (adjustable from 100 to 400 ms) to evade or, if crouch shares the button, crouch at rest. The game decides which is available. Holding starts a dash without an evade on release. Dive grace pauses while shared-button timing is active. Switching off keeps the assignments. Rebind dash separately to split them again. No forced or double-tap dive.
+
+**Paddles** — Choose **Manage shortcuts → Learn paddle**. With the manager in focus, press just one paddle, review the trigger and choose an output, weapon and stance. Apply and save. New mappings default to weapon drawn. A paddle can stand alone or join a chord.
+
+- DualSense Edge exposes Edge ◀ and Edge ▶ when full USB or enhanced Bluetooth reports are available. Try USB first. Remove duplicate face-button outputs in your hardware profile if possible.
+- Other pads can expose separate HID buttons 13–128. Learned bindings identify a vendor, model and button number. Identical models share them. Learn again after changing models. For direct Edge and HID input, leave the manager running with the correct game selected. You may minimize it. Only the foreground game receives the signal.
+- A paddle that only duplicates A or B is indistinguishable from that button. If the device utility supports keyboard output, map it to an unused key from F13 to F24. Select that key manually as the trigger. This option works with the editor closed. Avoid assigning an in-game keyboard action to the same key.
+
+These preview features have been tested offline. Try the training area first. Hardware, drivers, icons and in-game behavior still need verification.
 
 1. Extract the archive to a writable folder. Start **WildsInputManager.exe** and choose your controller. Match the numbered icon style in the game. Clear external button swaps first.
 2. Select **Wilds** or **Ascendance**. Open **Manage game** and check the installation path. If needed, locate the correct MonsterHunterWilds.exe. Close the game before installing anything.

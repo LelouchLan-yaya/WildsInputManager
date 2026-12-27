@@ -43,6 +43,13 @@ public sealed partial class Manager {
             var row=new Border{Child=box,Margin=new Thickness(0,2,0,2),CornerRadius=new CornerRadius(5)};
             row.SetResourceReference(Border.BackgroundProperty,"Slot");p.Children.Add(row);
         };
+        if(data.routes!=null){
+            var raw=data.routes.Where(r=>r.on).SelectMany(r=>r.input).Where(k=>ExtraCode(k)&&k[0]!='F').Distinct().ToArray();
+            if(raw.Length>0){
+                bool ready=relayPath!=null&&raw.All(wanted.Contains)&&!relayFailed&&inputRegistered;
+                line(T("paddles"),String.Join(" / ",raw.Select(ExtraLabel))+"   ·   "+T(ready?"paddleHelp":dirty?"unsaved":"failed"),ready?0:-1);
+            }
+        }
         bool found=IsGame(root,edition);
         line(EditionLabel(edition),found?root:T("wrongFolder"),found?1:-1);
         try{

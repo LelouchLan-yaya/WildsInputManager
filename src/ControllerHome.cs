@@ -94,7 +94,7 @@ public sealed partial class Manager {
     int artworkId=-1,focusMask=16,queuedMask,litMask;
     string homeLocale;
     Grid model;
-    static int BitOf(string keyName){return 1<<Array.IndexOf(routeKeys,keyName);}
+    static int BitOf(string keyName){int n=Array.IndexOf(routeKeys,keyName);return n<0?0:1<<n;}
     static string[] KeysDown(int mask){return routeKeys.Where((k,i)=>(mask&(1<<i))!=0).ToArray();}
     static int KeyCount(int mask){int n=0;while(mask>0){n++;mask&=mask-1;}return n;}
     static GameLabel CenterLine(string text,int size,string brush){

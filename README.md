@@ -85,7 +85,9 @@ Xbox 和 Switch Pro 用 **↑** 召唤鹭鹰龙，**LB / L** 冲刺。短按 **V
 
 ## 安装
 
-**升级至 0.21.0 时**　请先退出游戏和管理器，解压新版并运行其中的 EXE。选择「荒野」或「凌越」，点击主页下方的「更新脚本…」，核对游戏目录后点「更新脚本」。两款游戏分别检查。显示「脚本已安装」即可跳过。从 0.19.x 升级也要更新主脚本。可在「操作辅助」勾选「记录组合键测试（本地）」，分别在关闭优化、40 和 85 毫秒下测试。测完取消勾选并保存。从 0.20.0 至 0.20.2 升级也请更新方向脚本。按住连用需要 0.21.0 主脚本，内置框架保持不变。安装文件已包含在 EXE 中，无需联网。
+**[0.22.0 预发布版](https://github.com/LelouchLan-yaya/WildsInputManager/releases/tag/v0.22.0-preview.1)**　新增组合键开盘、单动作解绑、同键轻按回避与长按冲刺、独立背键学习。直接读取 Edge 或 HID 时需保持管理器运行。镜像按键无法单独区分，支持键盘映射的手柄可用 F13–F24。详见[使用说明](dist/使用说明.md)。预览功能已完成离线模拟，待实机验证。
+
+**升级至 0.22.0 时**　请先退出游戏和管理器，解压新版并运行其中的 EXE。选择「荒野」或「凌越」，点击主页下方的「更新脚本…」，核对游戏目录后点「更新脚本」。两款游戏分别检查。显示「脚本已安装」即可跳过。从 0.19.x 升级也要更新主脚本。可在「操作辅助」勾选「记录组合键测试（本地）」，分别在关闭优化、40 和 85 毫秒下测试。测完取消勾选并保存。从 0.20.0 至 0.20.2 升级也请更新方向脚本。按住连用需要 0.21.0 主脚本，内置框架保持不变。安装文件已包含在 EXE 中，无需联网。
 
 需要 Windows x64、.NET Framework 4.8 和 Steam 版游戏。界面支持 15 种语言，提供五套手柄图标。手柄改键与键鼠绑定相互独立。
 
@@ -130,7 +132,9 @@ Release to stop retrying. Retries pause while riding a Seikret, using the radial
 
 **Combo input buffer**　Start at 40 ms. The script tries to deliver both attacks on the same frame when their presses overlap within the window. Holding Guard or Focus Strike skips the wait. Single attacks may still be delayed. These changes have offline coverage only.
 
-**Upgrading to 0.21.0**　Close the game and editor. Extract the new ZIP and run the new EXE. Select Wilds or Ascendance, click **Update scripts…** at the bottom of the main screen, check the game folder and click **Update scripts**. Repeat for the other game if needed. Skip this step if you see **Scripts installed**. The attack-pair recorder requires the 0.20.0 main Lua script. Update it even if you already use 0.19.x. Dive grace still supports up to 500 ms. Update the direction script when upgrading from 0.20.0 through 0.20.2. Hold to repeat requires the 0.21.0 main script and the optional framework is unchanged. If REFramework is missing, **Install framework** offers to install both scripts at the same time. Script updates leave existing configurations and frameworks intact.
+**[0.22.0 prerelease](https://github.com/LelouchLan-yaya/WildsInputManager/releases/tag/v0.22.0-preview.1)** — Radial menu chords, individual unbinding, tap to evade / hold to dash, and paddle learning. Direct Edge and HID inputs require the editor to stay open. Mirrored inputs need an independent hardware assignment such as F13–F24. See the [quick start](dist/Quick-start.md). Tested offline, awaiting in-game verification.
+
+**Upgrading to 0.22.0**　Close the game and editor. Extract the new ZIP and run the new EXE. Select Wilds or Ascendance, click **Update scripts…** at the bottom of the main screen, check the game folder and click **Update scripts**. Repeat for the other game if needed. Skip this step if you see **Scripts installed**. The attack-pair recorder requires the 0.20.0 main Lua script. Update it even if you already use 0.19.x. Dive grace still supports up to 500 ms. Update the direction script when upgrading from 0.20.0 through 0.20.2. Hold to repeat requires the 0.21.0 main script and the optional framework is unchanged. If REFramework is missing, **Install framework** offers to install both scripts at the same time. Script updates leave existing configurations and frameworks intact.
 
 In Focus, attacks normally follow the reticle. Select **Recommended** or **More moves**, check the moves you want and choose how long stick input takes priority. Suggestions are optional. Individual moves still need in-game verification. Training logging is available under **Diagnostics**.
 

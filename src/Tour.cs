@@ -34,16 +34,18 @@ public sealed partial class Manager {
             new Lesson("tourBasic","save",apply,T("listenHelp")+" "+T("tourSave")),
             new Lesson("tourMore","language",languages,T("tourLang")),
             new Lesson("tourMore","enable",enable,T("tourToggle")),
-            new Lesson("tourMore","button",entries[0],T("tourTry")+"\n"+T("peerHelp")),
+            new Lesson("tourMore","button",entries[0],T("tourTry")+"\n"+T("peerHelp")+"\n"+T("unbindHelp")),
             new Lesson("tourMore","tourCheck",check,T("tourConflict")+" "+T("conditionalHint")),
             new Lesson("tourMore","advanced",tabButtons["combat"],T("tourAdvanced")),
             new Lesson("tourMore","weapon",selectWeapon,T("tourWeapon")),
             new Lesson("tourMore","combo",comboStrip,T("tip")+"\n"+T("shortcutDemo").Replace("{0}",KeyLabel("L3"))),
             new Lesson("tourMore","studio",studioButton,T("listenHelp")+" "+T("mapHelp")),
+            new Lesson("tourMore","paddles",manageRoutes,T("manageMaps")+" → "+T("paddles")+"\n"+T("paddleHelp")),
             new Lesson("tourMore","holdLabel",holdAttack,T("holdHelp")+"\n"+T("mouseHelp")),
             new Lesson("tourMore","chord",chord,T("chordHelp")+"\n"+T("demoNote")),
             new Lesson("tourMore","dive",dive,T("diveHelp")),
-            new Lesson("tourMore","wheelSettings",wheelSettings,WheelModeLabel(data.wheelMode)+"   ·   "+WheelHelp(data.wheelMode,Effective(data,14,weapon))),
+            new Lesson("tourMore","wheelSettings",wheelSettings,WheelModeLabel(data.wheelMode)+"   ·   "+WheelHelp(data.wheelMode,Effective(data,14,weapon))+"\n"+T("wheelChord")+"\n"+T("wheelChordHelp")),
+            new Lesson("tourMore","tapDash",dashSettings,T("dashHelp")),
             new Lesson("tourMore","direction",turnButton,T("dirHelp")+"\n"+T("reviewHelp")),
             new Lesson("tourMore","turnReview",turnButton,T("tryTurn")+" "+T("demoNote")),
             new Lesson("tourMore","resume",turnButton,T("tourDemo")+" "+T("pctHelp")),
@@ -175,7 +177,7 @@ public sealed partial class Manager {
         tourIndex.SelectionChanged+=(o,e)=>{
             int i=tourIndex.SelectedIndex;if(i<0)return;
             var lesson=lessons[i];var title=lesson.title;
-            SwitchHome((returnDiagram&&i<5)||title=="studio"||title=="combo",false);
+            SwitchHome((returnDiagram&&i<5)||title=="studio"||title=="combo"||title=="paddles",false);
             target=lesson.target;target.BringIntoView();
             step.Text=T(lesson.phase)+"   ·   "+(i<5?(i+1)+" / 5":(i-4)+" / "+(lessons.Length-5));
             info.Text=lesson.body;note.ScrollToTop();
@@ -201,7 +203,7 @@ public sealed partial class Manager {
         var before=json.Serialize(data);bool pending=dirty;
         Guide();
         var lessons=Lessons();
-        if(lessons[4].title!="save"||lessons.Length!=23||lessons.Any(x=>x.target==null||x.target.Visibility!=Visibility.Visible))throw new Exception("guide targets");
+        if(lessons[4].title!="save"||lessons.Length!=25||lessons.Any(x=>x.target==null||x.target.Visibility!=Visibility.Visible))throw new Exception("guide targets");
         for(int i=0;i<lessons.Length;i++){
             tourIndex.SelectedIndex=i;screen.UpdateLayout();
             string title=lessons[i].title;
@@ -213,7 +215,8 @@ public sealed partial class Manager {
             if(title=="button")practice.SelectedIndex=Array.IndexOf(VisibleChoices(0),"R1");
             if(title=="resume")ControlsOf<ComboBox>(overlay).Single(s=>s.Name=="TurnDemo").SelectedIndex=1;
             if(title=="chord")ControlsOf<Slider>(overlay).Single(s=>s.Name=="BufferDemo").Value=85;
-            if(new[]{"holdLabel","button","save","chord","resume","gameVersion","presets"}.Contains(title))RenderTest(dir,"tour-"+title);
+            if(title=="paddles"&&(!useDiagram||lessons[i].target!=manageRoutes||manageRoutes.ActualWidth<1))throw new Exception("paddle guide target");
+            if(new[]{"holdLabel","button","save","chord","resume","gameVersion","presets","paddles","tapDash","wheelSettings"}.Contains(title))RenderTest(dir,"tour-"+title);
         }
         tourIndex.SelectedIndex=4;
         ControlsOf<Button>(overlay).Single(b=>b.Name=="FinishBasics").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));

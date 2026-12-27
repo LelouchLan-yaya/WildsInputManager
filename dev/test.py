@@ -867,6 +867,86 @@ def buffer_cases(layout):
     }) do mapped({[10]="T"},{[0]=".",[10]="T"},fn) end
     mapped({[10]="T",[14]="H"},{[0]=".",[10]="T"})
     """)
+    # Replay the same cases against both PAD enums. mapped also checks
+    # that all original virtual and physical flags are restored on return.
+    update(schema=2,actions={"CAMERA_RESET":"NONE","PT_CALL":"NONE"})
+    assert g.report.state=="active" and g.report.actions.CAMERA_RESET.physical=="NONE",g.report.note
+    assert g.report.actions.PT_CALL.physical=="NONE"
+    update(schema=2,actions={"PT_CALL":"UP","CAMERA_RESET":"R3"})
+    assert g.report.actions.CAMERA_RESET.physical=="R3" and g.report.actions.PT_CALL.physical=="UP",g.report.note
+    for banned in ["UI_DECIDE","UI_CANCEL","ITEM_SLIDER_OPEN","MAP_CHANGE"]:
+        bad=update(schema=2,actions={banned:"NONE"})
+        assert g.report.rejectedRevision==bad
+    for key in ["F12","F25","H1234ABCD.129","EDGE_BAD"]:
+        bad=update(routes=[dict(action,input=[key])])
+        assert g.report.rejectedRevision==bad
+    bad=update(routes=[dict(action,output=["ITEM_SLIDER_OPEN","DODGE"])])
+    assert g.report.rejectedRevision==bad
+    wheelRule=dict(action,input=["L3","R1"],output=["ITEM_SLIDER_OPEN"],phase="both")
+    update(routes=[wheelRule])
+    assert g.report.routeCount==1 and not g.report.routeMissing,g.report.note
+    lua.execute("""
+        mapped({[10]="T"},{[14]=".",[10]="T"})
+        mapped({[10]="H",[0]="T"},{[14]="T",[10]=".",[0]="."})
+        mapped({[10]="H",[0]="H"},{[14]="H",[10]=".",[0]="."})
+        mapped({[10]="R",[0]="H"},{[14]="R",[0]="."})
+        mapped({[0]="H"},{[14]=".",[0]="."})
+        mapped({[0]="R"},{[14]=".",[0]="."})
+        mapped({[0]="T"},{[14]=".",[0]="T"})
+        mapped({[10]="T",[0]="T"},{[14]="T"},function(c,h) h.sheathed=true end)
+        mapped({},{[14]="R"},function(c,h) h.sheathed=true end)
+        reframework={is_key_down=function(self,n) assert(n==124);return keyF end}
+        local load=json.load_file
+        json.load_file=function(path)
+            if path=="WildsInputManager.paddles.json" then return packet end
+            return load(path)
+        end
+    """)
+    update(routes=[dict(action,input=["F13"])])
+    lua.execute("""
+        keyF=true;tick();mapped({},{[0]="T",[1]="T"},function(c,h,m)m.style=1 end)
+        tick();mapped({},{[0]="H"})
+        keyF=false;tick();mapped({},{[0]="R"})
+    """)
+    for code in ("EDGE_L","EDGE_R","H1234ABCD.17"):
+        revision=update(routes=[dict(wheelRule,input=[code])])
+        g.packet=lua.table_from(dict(edition=g.report.edition,revision="wrong",seq="1",down="|"+code+"|"))
+        lua.execute('tick();mapped({},{[14]="."})')
+        g.packet.revision=revision
+        lua.execute("""
+            packet.seq="2";tick();mapped({},{[14]="T"})
+            tick();mapped({},{[14]="H"})
+            packet.seq="3";packet.down="";tick();mapped({},{[14]="R"})
+        """)
+        g.packet.down="|"+code+"|"
+        lua.execute("""
+            packet.seq="4";tick();mapped({},{[14]="T"})
+            for i=1,4 do time=time+.08;tick();mapped({},{[14]=i<4 and "H" or "R"}) end
+            tick();mapped({},{[14]="."})
+        """)
+        g.packet.presses=lua.table_from({code:0})
+        lua.execute('packet.down="";packet.seq="5";tick();mapped({},{[14]="."})')
+        g.packet.presses[code]=1
+        lua.execute('packet.seq="6";tick();mapped({},{[14]="T"});tick();mapped({},{[14]="R"})')
+    update(schema=2,actions={"DASH":"E","DODGE":"E","SIT":"E"},tapDash=True,dashMs=180,diveGrace=True)
+    assert g.report.dashMs==180 and not g.report.bufferError,g.report.note
+    lua.execute("""
+        function tapFrame(dt,src,run,evade,fn)
+            time=time+(dt-12)/1000
+            mapped({[7]=src,[8]=src,[9]=src},{[7]=evade,[8]=evade,[9]=run},
+                function(c,h,m,v)h.sheathed=true;if fn then fn(v) end end)
+        end
+        tapFrame(10,"T",".",".");tapFrame(100,"H",".",".");tapFrame(79,"R",".","T");tapFrame(10,".",".","R")
+        tapFrame(10,"T",".",".");tapFrame(100,"H",".",".");tapFrame(80,"H","T",".")
+        tapFrame(10,"H","H",".");tapFrame(10,"R","R",".");tapFrame(10,".",".",".")
+        tapFrame(10,"T",".",".");tapFrame(10,"H","H","H",function(v)v._SealAll=true end)
+        tapFrame(10,"R",".",".")
+        tapFrame(10,"T",".",".");tapFrame(300,"R",".",".")
+    """)
+    update(schema=2,actions={"DASH":"E","DODGE":"E","SIT":"E"})
+    assert g.report.dashMs==0
+    update(routes=[action])
+    print("PASS: unbinding, radial chords, F13, Edge and HID relay, tap/hold",g.report.edition)
     scoped=dict(action,keep=True,scope="wp03",output=["ATTACK_00","ATTACK_01","@R2"])
     multi=dict(action,input=["L3","R1","L1"],output=["DODGE"])
     update(routes=json.loads(json.dumps([action,scoped,multi])))

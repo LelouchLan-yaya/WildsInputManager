@@ -35,8 +35,9 @@ public sealed partial class Manager {
             if(r.input==null||r.output==null||r.input.Length<1||r.input.Length>TriggerLimit||
                 r.output.Length<1||r.output.Length>OutputLimit||r.input.Distinct().Count()!=r.input.Length||
                 r.output.Distinct().Count()!=r.output.Length)return false;
-            if(!r.input.All(routeKeys.Contains)||!r.output.All(code=>code!=null&&(code.StartsWith("@",StringComparison.Ordinal)?
-                routeKeys.Contains(code.Substring(1)):routeIds.Any(i=>i<RowCount&&actionIds[i]==code))))return false;
+            if(r.output.Contains(actionIds[14])&&r.output.Length!=1)return false;
+            if(!r.input.All(k=>routeKeys.Contains(k)||ExtraCode(k))||!r.output.All(code=>code!=null&&(code.StartsWith("@",StringComparison.Ordinal)?
+                routeKeys.Contains(code.Substring(1)):code==actionIds[14]||routeIds.Any(i=>i<RowCount&&actionIds[i]==code))))return false;
             if(r.on&&!signatures.Add(Signature(r)))return false;
         }
         return true;
@@ -74,6 +75,7 @@ public sealed partial class Manager {
         return T(r.keep?"keepSource":"replaceSource")+"   "+String.Join("  /  ",names);
     }
     bool ReadyForRoute(string key,int w,bool output,Layout plan){
+        if(!output&&ExtraCode(key))return true;
         return Sources(key,w,plan).Any(id=>routeIds.Contains(id)||!output&&(id==14||id==34&&
             (!HasTouch(plan.style)||Effective(plan,34,w)!="BOTH")));
     }
@@ -181,7 +183,7 @@ public sealed partial class Manager {
         }
         return new Viewbox{Child=c,Stretch=Stretch.Uniform,MaxHeight=hover==null?340:476,Margin=new Thickness(0,4,0,0)};
     }
-    void Studio(bool quick,string[] trigger=null,Route existing=null,bool listFirst=false,string initialKey=null){
+    void Studio(bool quick,string[] trigger=null,Route existing=null,bool listFirst=false,string initialKey=null,bool wheelPreset=false){
         StopPad();
         bool fromEditor=quick||trigger!=null;
         var body=new DockPanel{Margin=new Thickness(30,20,30,24)};
@@ -219,14 +221,15 @@ public sealed partial class Manager {
         Action showKeys=null,showList=null;
         Action<string> capture=null;
         Action<Route,bool> edit=null;
+        Action startLearning=null;
         var tabA=SmallButton("button",()=>showKeys());
         var tabB=SmallButton("shortcuts",()=>showList());
         tabs.Children.Add(tabA);tabs.Children.Add(tabB);
         Action<bool> reset=rules=>{
-            save.IsEnabled=picker.IsEnabled=tabs.IsEnabled=true;capture=null;marked=null;content.Children.Clear();scroll.ScrollToTop();
+            learnExtra=null;save.IsEnabled=picker.IsEnabled=tabs.IsEnabled=true;capture=null;marked=null;content.Children.Clear();scroll.ScrollToTop();
             tabA.SetResourceReference(Button.BorderBrushProperty,rules?"Line":"Glow");
             tabB.SetResourceReference(Button.BorderBrushProperty,rules?"Glow":"Line");
-            hint.Text=T("padHint");status.Text=KeyLabel(selected);preview.Text="";repaint();
+            hint.Text=T("padHint");status.Text=KeyLabel(selected);preview.Text="";padFrame(live);
         };
         var graphic=PadGraphic(glyphs,k=>{
             selected=k;repaint();
@@ -241,9 +244,13 @@ public sealed partial class Manager {
                 foreach(var r in data.routes){
                     if(!r.on||r.scope!="all"&&r.scope!=ScopeKey(weapon))continue;
                     int n=r.input.Length*4+(r.scope=="all"?0:2)+(r.phase=="both"?0:1);
-                    if(n>rank&&r.input.All(k=>(mask&(1<<Array.IndexOf(routeKeys,k)))!=0)){rank=n;best=r;}
+                    if(n>rank&&r.input.All(k=>(mask&BitOf(k))!=0)){rank=n;best=r;}
                 }
                 if(best!=null){signal.Text=PhaseName(best.phase)+"   ·   "+InputText(best)+"  →  "+OutputText(best);return;}
+            }
+            if(mask<=0&&marked!=null&&marked.Any(ExtraCode)){
+                signal.Text=T("trigger")+"   ·   "+String.Join(" + ",marked.Where(ExtraCode).Select(ExtraLabel));
+                return;
             }
             signal.Text=mask<0?T("noPad"):mask==0?T("padReady"):String.Join("  +  ",routeKeys.Where((k,i)=>(mask&(1<<i))!=0).Select(KeyLabel));
         };
@@ -264,7 +271,7 @@ public sealed partial class Manager {
                     if(choose.SelectedIndex<0||!choose.IsDescendantOf(content))return;
                     var target=opts[choose.SelectedIndex];
                     if(target==ViewBinding(id,Effective(data,id,weapon)))return;
-                    selected=target=="BOTH"?"CREATE":target;
+                    if(target!="NONE")selected=target=="BOTH"?"CREATE":target;
                     var offer=RebindOne(id,target,selected);showKeys();
                     if(offer!=null)content.Children.Insert(0,offer);
                 };
@@ -283,14 +290,22 @@ public sealed partial class Manager {
             if(!ValidRoutes(list))throw new IOException(T("duplicateMap"));
             data.routes=list.Count>0?list:null;
             if(fromEditor&&useDiagram&&r!=null){
-                fixedChoice=true;focusMask=r.input.Aggregate(0,(mask,k)=>mask|BitOf(k));
+                int maskNow=r.input.Aggregate(0,(mask,k)=>mask|BitOf(k));
+                if(maskNow!=0){fixedChoice=true;focusMask=maskNow;}
             }
             UpdateView("changed");
             if(fromEditor)HidePanel();else showList();
         };
         showList=()=>{
             reset(true);
-            content.Children.Add(SmallButton("newMap",()=>{trigger=new string[0];edit(null,false);},true));
+            var tools=new UniformGrid{Columns=3};
+            tools.Children.Add(SmallButton("newMap",()=>{trigger=new string[0];edit(null,false);},true));
+            tools.Children.Add(SmallButton("wheelChord",()=>{trigger=new string[0];wheelPreset=true;edit(null,false);}));
+            tools.Children.Add(SmallButton("paddles",()=>{
+                trigger=new string[0];edit(null,false);
+                startLearning();
+            }));
+            content.Children.Add(tools);
             status.Text=T("shortcuts")+"    ·    "+ActiveRoutes(data);
             preview.Text=T("priority");
             if(data.routes==null){content.Children.Add(Caption(T("noMap"),"Rim"));return;}
@@ -318,6 +333,10 @@ public sealed partial class Manager {
                 scope=ScopeKey(weapon),phase="drawn",on=true,keep=false,input=isCombo?new[]{"L3"}:trigger??new[]{selected},output=isCombo?comboOutput:new string[0]}:
                 json.Deserialize<Route>(json.Serialize(original));
             save.IsEnabled=picker.IsEnabled=tabs.IsEnabled=false;hint.Text=isCombo?T("tip"):T("mapHelp");
+            if(wheelPreset){
+                r.title=T("wheelChord");r.phase="both";r.output=new[]{actionIds[14]};
+                wheelPreset=false;
+            }
             trigger=null;
             var title=new TextBox{Text=r.title,FontSize=17,MaxLength=36,Padding=new Thickness(8,5,8,5),Margin=new Thickness(3,7,3,5),
                 Foreground=Brushes.White,CaretBrush=Brushes.White,ToolTip=Tip(T("rename"))};
@@ -327,12 +346,25 @@ public sealed partial class Manager {
             var scope=Selection(Enumerable.Range(-1,15).Select(ScopeName).ToArray(),RouteScope(r)+1);
             var phase=Selection(phases.Select(PhaseName).ToArray(),Array.IndexOf(phases,r.phase));
             context.Children.Add(scope);context.Children.Add(phase);content.Children.Add(context);
-            content.Children.Add(Caption(T("trigger")+"   ·   1–"+TriggerLimit,"Gold"));
+            var inputsHead=new DockPanel();content.Children.Add(inputsHead);
+            Button learn=null;
+            startLearning=()=>{
+                if(learnExtra!=null){learnExtra=null;learn.Content=T("paddles");hint.Text=T("mapHelp");return;}
+                hint.Text=T("paddleHelp");
+                learnExtra=code=>capture(code);
+                if(inputRegistered||sandbox){learn.Content=T("cancel")+"  ·  "+T("paddles");hint.BringIntoView();}
+                else {learnExtra=null;hint.Text=T("failed")+"  ·  "+hint.Text;}
+            };
+            learn=SmallButton("paddles",startLearning);
+            learn.Name="LearnExtra";learn.MaxWidth=260;learn.ToolTip=Tip(T("paddleHelp"));
+            Right(inputsHead,learn);inputsHead.Children.Add(Caption(T("trigger")+"   ·   1–"+TriggerLimit,"Gold"));
             var inputs=new UniformGrid{Columns=TriggerLimit};content.Children.Add(inputs);
-            content.Children.Add(Caption(T("output")+"   ·   1–"+OutputLimit,"Gold"));
+            var outputHeading=Caption(T("output")+"   ·   1–"+OutputLimit,"Gold");content.Children.Add(outputHeading);
             var outputs=new StackPanel();content.Children.Add(outputs);
             var buttons=routeKeys.Where(k=>k!="TOUCH"||HasTouch(data.style)||UsesTouch(r)).ToArray();
-            var choices=routeIds.Where(x=>x<RowCount).Select(i=>actionIds[i]).Concat(buttons.Select(k=>"@"+k)).ToArray();
+            var choices=routeIds.Where(x=>x<RowCount).Select(i=>actionIds[i]).Concat(new[]{actionIds[14]}).Concat(buttons.Select(k=>"@"+k)).ToArray();
+            buttons=buttons.Concat(builtInExtras).Concat(r.input.Where(ExtraCode))
+                .Concat((data.routes??new List<Route>()).SelectMany(x=>x.input).Where(ExtraCode)).Distinct().ToArray();
             var inBoxes=new List<ComboBox>();var outBoxes=new List<ComboBox>();
             for(int j=0;j<TriggerLimit;j++){
                 var input=Selection(new[]{j==0?T("pickTrigger"):"—"}.Concat(buttons.Select(k=>ChoiceName(k,true))).ToArray(),j<r.input.Length?Array.IndexOf(buttons,r.input[j])+1:0);
@@ -355,8 +387,13 @@ public sealed partial class Manager {
                 r.input=inBoxes.Where(b=>b.SelectedIndex>0).Select(b=>buttons[b.SelectedIndex-1]).ToArray();
                 r.output=outBoxes.Where(b=>b.SelectedIndex>0).Select(b=>choices[b.SelectedIndex-1]).ToArray();
                 r.keep=keep.IsChecked==true;r.phase=phases[phase.SelectedIndex];r.scope=ScopeKey(scope.SelectedIndex-1);
-                marked=r.input;repaint();
+                marked=r.input;padFrame(live);
                 bool empty=r.input.Length==0||r.output.Length==0;
+                bool wheelOut=r.output.Contains(actionIds[14]);
+                bool simple=outBoxes[0].SelectedIndex==Array.IndexOf(choices,actionIds[14])+1&&r.output.Length==1;
+                outputHeading.Text=simple?T("output"):T("output")+"   ·   1–"+OutputLimit;
+                for(int i=1;i<outBoxes.Count;i++)outBoxes[i].Visibility=simple?Visibility.Collapsed:Visibility.Visible;
+                if(learnExtra==null)hint.Text=r.input.Any(ExtraCode)?T("paddleHelp"):wheelOut?T("wheelChordHelp"):isCombo?T("tip"):T("mapHelp");
                 status.Text=r.input.Length==0?T("pickTrigger"):InputText(r)+"  →  "+(r.output.Length==0?T("pickOutput"):OutputText(r));
                 int w=RouteScope(r);
                 preview.Text=r.input.Length==0?"":Impact(r,w);
@@ -364,13 +401,22 @@ public sealed partial class Manager {
                 bool duplicate=list.Any(x=>x!=r&&x.on&&r.on&&Signature(x)==Signature(r));
                 var bad=Missing(r,w).ToArray();
                 bool wheel=r.input.Contains(Effective(data,14,w));
-                ok.IsEnabled=!String.IsNullOrWhiteSpace(title.Text)&&ValidRoutes(list)&&(HasTouch(data.style)||!UsesTouch(r));
-                warn.Text=empty?"":!HasTouch(data.style)&&UsesTouch(r)?T("mapFailed")+"   ·   "+T("pad"):duplicate?T("duplicateMap"):!ok.IsEnabled?T("invalid"):wheel?T("wheelBlocked"):
+                ok.IsEnabled=!(wheelOut&&wheel)&&!String.IsNullOrWhiteSpace(title.Text)&&ValidRoutes(list)&&(HasTouch(data.style)||!UsesTouch(r));
+                warn.Text=wheelOut&&r.output.Length>1?T("wheelChordHelp"):empty?"":!HasTouch(data.style)&&UsesTouch(r)?T("mapFailed")+"   ·   "+T("pad"):duplicate?T("duplicateMap"):wheel?T("wheelBlocked"):!ok.IsEnabled?T("invalid"):
                     bad.Length>0?T("mapFailed")+" "+String.Join("+",bad.Select(KeyLabel)):"";
             };
             foreach(var b in inBoxes.Concat(outBoxes).Concat(new[]{scope,phase}))b.SelectionChanged+=(o,e)=>refresh();
             keep.Click+=(o,e)=>refresh();title.TextChanged+=(o,e)=>refresh();
             capture=code=>{
+                learnExtra=null;learn.Content=T("paddles");
+                if(ExtraCode(code)&&!buttons.Contains(code)){
+                    buttons=buttons.Concat(new[]{code}).ToArray();
+                    for(int i=0;i<inBoxes.Count;i++){
+                        var box=inBoxes[i];int old=box.SelectedIndex;
+                        box.ItemsSource=new[]{i==0?T("pickTrigger"):"—"}.Concat(buttons.Select(k=>ChoiceName(k,true))).ToArray();
+                        box.SelectedIndex=old;
+                    }
+                }
                 int n=Array.IndexOf(buttons,code)+1;
                 var same=inBoxes.FirstOrDefault(b=>b.SelectedIndex==n);
                 if(same!=null)same.SelectedIndex=0;

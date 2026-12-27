@@ -41,3 +41,9 @@ python -X utf8 dev/test_direction.py
 ## 0.17.1
 
 安装状态按当前游戏目录中的两份 Lua 与 EXE 内嵌资源逐字节比较。脚本与可选框架沿用 0.17.0。脚本更新不改已有配置。缺少框架时可在确认后同时安装两项。运行 --test 可在模拟目录检查新装、缺件、版本差异、保留编辑、备份、失败回滚及两款游戏隔离。字体检查覆盖脚本更新和框架联装界面。
+
+## 0.22.0 preview
+
+- `src/ExtraInputs.cs` uses passive Windows Raw Input only while learning or when a saved layout enables direct controller routes. No keyboard hook. DualSense Edge uses the full 64-byte USB or 78-byte Bluetooth report. See [SDL's button definitions](https://github.com/libsdl-org/SDL/blob/main/src/joystick/hidapi/SDL_hidapi_ps5.c#L1218-L1226). Other devices use HID usage page 9. F13–F24 are polled by [REFramework](https://cursey.github.io/reframework-book/api/reframework.html) in the game.
+- The active game receives only configured codes, press counts, edition, revision and a packet ID via `reframework/data/WildsInputManager.paddles.json`. This transient file is excluded from the profile picker. A held signal is refreshed every 100 ms. The script expires a stale state after 350 ms. No gamepad polling file is read unless a direct controller route is enabled. USB/Bluetooth parsing, carryover on focus loss, short pulses, mismatched revision, and timeout are covered by offline tests.
+- `NONE` uses a cloned empty GUID array. Confirm/cache checks and rollback protect untouched rows. The tap/hold helper uses the native action context for crouch vs evade and suppresses the sprint carry window while active. Check controller behavior, assist interactions and unbound icons in the training area before release.

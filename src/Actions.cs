@@ -29,7 +29,15 @@ public sealed partial class Manager {
         return pad-10;
     }
     static bool Writable(int i){return i>=0&&i<RowCount&&i!=76&&i!=30&&i!=66&&i!=67&&i!=83;}
-    static string[] Choices(int i){return native[i]=="BOTH"?pairKeys:physical;}
+    static readonly string[] optionalKeys=physical.Concat(new[]{"NONE"}).ToArray();
+    static string[] Choices(int i){
+        if(native[i]=="BOTH")return pairKeys;
+        return i==14||i==23||i==24?physical:optionalKeys;
+    }
+    static bool SplitDash(Layout plan,int w){
+        var k=Effective(plan,7,w);
+        return plan.tapDash&&k==Effective(plan,9,w)&&routeKeys.Contains(k);
+    }
     static string Wp(int i){return "wp"+weaponOrder[i].ToString("D2",System.Globalization.CultureInfo.InvariantCulture);}
     static bool ValidActions(Dictionary<string,string> a){
         return a!=null&&a.All(x=>{int i=Array.IndexOf(actionIds,x.Key);return Writable(i)&&Choices(i).Contains(x.Value);});
@@ -70,10 +78,10 @@ public sealed partial class Manager {
             case "BOTH":return auxNames[data.style]+(HasTouch(data.style)?" / "+T("pad"):"");
             case "TOUCH":return T("pad");
             case "CREATE":return auxNames[data.style];
-            case "NONE":return "—";
+            case "NONE":return T("unbound");
             case "RS":return "R";
             case "LU":return "L ↑";case "LD":return "L ↓";case "LL":return "L ←";case "LR":return "L →";
-            default:return Label(b);
+            default:return ExtraCode(b)?ExtraLabel(b):Label(b);
         }
     }
     static string NameOf(int i){return i>=77?T("asc"+(i-77)):BaseNames()[i];}
@@ -131,6 +139,7 @@ public sealed partial class Manager {
         new[]{80,81,82,7,18,31,0,1,2},new[]{84,14,34},new[]{85,14,34}
     };
     static bool Overlap(string a,string b){
+        if(a=="NONE"||b=="NONE")return false;
         return a==b||a=="BOTH"&&(b=="CREATE"||b=="TOUCH")||b=="BOTH"&&(a=="CREATE"||a=="TOUCH");
     }
     enum Usage{None,Native,Separate,Conditional,Conflict}
@@ -167,6 +176,7 @@ public sealed partial class Manager {
         var ids=RealActions().Where(Writable).ToArray();
         foreach(int a in ids)foreach(int b in ids){
             if(a>=b||(a==14&&b==34&&SharesWheelKey(plan.wheelMode)))continue;
+            if((a==7||a==8)&&b==9&&SplitDash(plan,scope))continue;
             var kind=CompareUsage(a,b,current[a],current[b]);
             if(kind==Usage.None)continue;
             // The same follow-up key cannot distinguish Morph Slash and
@@ -314,7 +324,7 @@ public sealed partial class Manager {
     bool OfferBoostAlignment(){
         if(edition!=1||Effective(data,82,weapon)!="R1"||Effective(data,0,weapon)!="R1")return false;
         string suggested=Effective(data,3,weapon);
-        return suggested!="R1"&&suggested==Effective(data,9,weapon)&&VisibleChoices(82).Contains(suggested);
+        return suggested!="NONE"&&suggested!="R1"&&suggested==Effective(data,9,weapon)&&VisibleChoices(82).Contains(suggested);
     }
     void AddBoostAlignment(BindingPage target){
         var button=SmallButton("asc5",()=>{
@@ -357,7 +367,7 @@ public sealed partial class Manager {
         }else if(Writable(i))right.Children.Add(Picker(i));
         else right.Children.Add(Text(T("readonly"),16,"#E4DAB4"));
         Right(line,right);
-        string text=i==76?Label("N")+" + "+Label("E"):KeyLabel(native[i]);
+        string text=i==76?Label("N")+" + "+Label("E"):native[i]=="NONE"?"—":KeyLabel(native[i]);
         var orig=Text(text,text.Length>7?14:18,"#FFFFFF",true);orig.TextAlignment=TextAlignment.Center;orig.FlowDirection=FlowDirection.LeftToRight;
         orig.FontFamily=LegendFace();orig.TextWrapping=TextWrapping.NoWrap;orig.FitWidth=true;orig.Language=Language;
         FrameworkElement content=orig;
