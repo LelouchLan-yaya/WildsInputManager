@@ -164,7 +164,7 @@ public sealed partial class Manager {
         return new[]{"N","S","W","E","UP","DOWN","LEFT","RIGHT"}.Contains(key);
     }
     string WheelWarning(string key){return T("wheelRisk").Replace("{0}",KeyLabel(key));}
-    void DetectProblems(int scope,List<string> output,bool mark,Layout draft=null){
+    void DetectProblems(int scope,List<string> output,bool mark,Layout draft=null,List<int> practiceConflicts=null){
         var plan=draft??data;
         var current=Enumerable.Range(0,RowCount).Select(i=>i==76?"NONE":Effective(plan,i,scope)).ToArray();
         if(mark){conditional.Clear();sharedNotes.Clear();}
@@ -186,6 +186,7 @@ public sealed partial class Manager {
                 Effective(plan,a,9)==current[a]&&Effective(plan,b,9)==current[b]);
             if(guard)kind=Usage.Conflict;
             if(kind==Usage.Conflict){
+                if(practiceConflicts!=null&&a==0)practiceConflicts.Add(b);
                 string detail=BindingDetail(a,b,current);
                 if(guard)detail=ScopeName(9)+"   ·   "+KeyLabel(Effective(plan,2,9))+" + "+KeyLabel(current[0])+"\n"+detail;
                 output.Add(detail);flag(issues,a,detail);flag(issues,b,detail);

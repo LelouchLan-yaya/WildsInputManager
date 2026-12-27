@@ -26,31 +26,33 @@ public sealed partial class Manager {
     ComboBox practice;
     Lesson[] Lessons(){
         var check=conflict.Visibility==Visibility.Visible?(FrameworkElement)conflict:entries[0];
+        string setup=Linked()?T("scriptsReady")+"   ·   "+T("diagnose"):
+            T(installState)+"\n"+T("gameManage")+" → "+T(installState=="failed"?"diagnose":SetupLabel(installState))+"\n"+T("guidePick");
         return new[]{
             new Lesson("tourPrep","gameVersion",(FrameworkElement)editionButtons[0].Parent,T("tourIntro")+"\n"+T("tourGame")),
             new Lesson("tourPrep","device",device,T("iconTip")+" "+T("step1")),
-            new Lesson("tourPrep","gameManage",manageGame,T("guidePick")+"\n"+T("gameManage")+"  →  "+T(Linked()||installState=="failed"?"diagnose":SetupLabel(installState))),
-            new Lesson("tourBasic","presets",(FrameworkElement)presets[1].Parent,T("tourPreset")+"\n"+ExampleHint()),
-            new Lesson("tourBasic","save",apply,T("listenHelp")+" "+T("tourSave")),
-            new Lesson("tourMore","language",languages,T("tourLang")),
-            new Lesson("tourMore","enable",enable,T("tourToggle")),
-            new Lesson("tourMore","button",entries[0],T("tourTry")+"\n"+T("peerHelp")+"\n"+T("unbindHelp")),
-            new Lesson("tourMore","tourCheck",check,T("tourConflict")+" "+T("conditionalHint")),
+            new Lesson("tourPrep","gameManage",manageGame,setup),
+            new Lesson("tourBasic","button",entries[0],T("tourTry")),
+            new Lesson("tourBasic","save",apply,T("tourSave")+"\n"+(Linked()?T("save")+" → "+T("hotOK"):T("gameManage")+" → "+T(installState=="failed"?"diagnose":SetupLabel(installState)))),
+            new Lesson("tourMore","presets",(FrameworkElement)presets[1].Parent,T("tourPreset")+"\n"+ExampleHint()),
+            new Lesson("tourMore","tourCheck",check,T("tourConflict")+" "+T("shared")+"\n"+T("peerHelp")),
             new Lesson("tourMore","advanced",tabButtons["combat"],T("tourAdvanced")),
             new Lesson("tourMore","weapon",selectWeapon,T("tourWeapon")),
             new Lesson("tourMore","combo",comboStrip,T("tip")+"\n"+T("shortcutDemo").Replace("{0}",KeyLabel("L3"))),
             new Lesson("tourMore","studio",studioButton,T("listenHelp")+" "+T("mapHelp")),
-            new Lesson("tourMore","paddles",manageRoutes,T("manageMaps")+" → "+T("paddles")+"\n"+T("paddleHelp")),
+            new Lesson("tourMore","paddles",manageRoutes,T("start")+" → "+T("manageMaps")+" → "+T("paddles")+"\n"+T("paddleHelp")),
             new Lesson("tourMore","holdLabel",holdAttack,T("holdHelp")+"\n"+T("mouseHelp")),
             new Lesson("tourMore","chord",chord,T("chordHelp")+"\n"+T("demoNote")),
             new Lesson("tourMore","dive",dive,T("diveHelp")),
-            new Lesson("tourMore","wheelSettings",wheelSettings,WheelModeLabel(data.wheelMode)+"   ·   "+WheelHelp(data.wheelMode,Effective(data,14,weapon))+"\n"+T("wheelChord")+"\n"+T("wheelChordHelp")),
-            new Lesson("tourMore","tapDash",dashSettings,T("dashHelp")),
+            new Lesson("tourMore","wheelSettings",wheelSettings,T("wheelSettings")+" → "+T("wheelChord")+"\n"+T("wheelChordHelp")+"\n"+WheelModeLabel(data.wheelMode)+"   ·   "+WheelHelp(data.wheelMode,Effective(data,14,weapon))),
+            new Lesson("tourMore","tapDash",dashSettings,T("assistance")+" → "+T("tapDash")+"\n"+T("tourDash").Replace("{0}",data.dashMs.ToString())+"\n"+T("demoNote")),
             new Lesson("tourMore","direction",turnButton,T("dirHelp")+"\n"+T("reviewHelp")),
             new Lesson("tourMore","turnReview",turnButton,T("tryTurn")+" "+T("demoNote")),
             new Lesson("tourMore","resume",turnButton,T("tourDemo")+" "+T("pctHelp")),
             new Lesson("tourManage","profiles",potion,T("shelf")),
             new Lesson("tourManage","rename",potion,T("tourFiles")),
+            new Lesson("tourManage","enable",enable,T("tourToggle")),
+            new Lesson("tourManage","language",languages,T("tourLang")),
             new Lesson("tourManage","motion",motion,T("tourMotion"))
         };
     }
@@ -65,12 +67,36 @@ public sealed partial class Manager {
         sample.ValueChanged+=(o,e)=>readout.Text=Math.Round(sample.Value)+(buffer?" ms":"%");
         demo.Children.Add(sample);return demo;
     }
+    DockPanel PracticeDash(){
+        var panel=new DockPanel{Margin=new Thickness(16,5,16,5),VerticalAlignment=VerticalAlignment.Center};
+        var result=Tone("",17,"Glow");result.Name="DashResult";result.FitWidth=true;
+        result.TextWrapping=TextWrapping.NoWrap;result.TextAlignment=TextAlignment.Center;
+        DockTop(panel,result);
+        var sample=new Slider{Name="DashDemo",Minimum=10,Maximum=500,Value=80,SmallChange=10,LargeChange=50,
+            TickFrequency=10,IsSnapToTickEnabled=true,IsMoveToPointEnabled=true,Height=37,
+            Template=(ControlTemplate)Resources["TurnSlider"],FlowDirection=FlowDirection.LeftToRight};
+        Action show=()=>result.Text=(int)sample.Value+" ms   →   "+
+            (sample.Value<data.dashMs?T("evade")+" / "+T("crouch"):T("dash"));
+        sample.ValueChanged+=(o,e)=>show();show();panel.Children.Add(sample);return panel;
+    }
+    string PracticeResult(){
+        if(practice.SelectedIndex<0)return "";
+        var code=VisibleChoices(0)[practice.SelectedIndex];
+        if(code=="NONE")return T("unbindHelp");
+        // Use the same checks as Save on an isolated, unsaved copy.
+        var plan=json.Deserialize<Layout>(json.Serialize(data));
+        Assign(plan,0,code,weapon);
+        var conflicts=new System.Collections.Generic.List<int>();
+        DetectProblems(weapon,new System.Collections.Generic.List<string>(),false,plan,conflicts);
+        if(conflicts.Count>0)return T("detected")+"   ·   "+String.Join(" / ",conflicts.Select(NameOf))+"\n"+T("tourConflict");
+        return T("tourClear");
+    }
     FrameworkElement PracticeButton(){
         var box=new DockPanel{VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(14,0,14,0)};
         var keys=VisibleChoices(0);
         practice=new ComboBox{Name="PracticeButton",Width=142,Height=40,FontSize=19,FontFamily=LegendFace(),
             HorizontalContentAlignment=HorizontalAlignment.Center,FlowDirection=FlowDirection.LeftToRight,MaxDropDownHeight=230,
-            ItemsSource=keys.Select(k=>ChoiceName(k,false)).ToArray(),SelectedIndex=Array.IndexOf(keys,native[0])};
+            ItemsSource=keys.Select(k=>ChoiceName(k,false)).ToArray(),SelectedIndex=Array.IndexOf(keys,ViewBinding(0,Effective(data,0,weapon)))};
         practice.PreviewMouseWheel+=(o,e)=>{if(!practice.IsDropDownOpen)e.Handled=true;};
         practice.SetResourceReference(ComboBox.ForegroundProperty,"Glow");
         System.Windows.Automation.AutomationProperties.SetName(practice,T("demoNote"));
@@ -118,15 +144,19 @@ public sealed partial class Manager {
         mark.SetResourceReference(Border.BorderBrushProperty,"Glow");field.Children.Add(mark);overlay.Children.Add(field);
         var p=new StackPanel{Margin=new Thickness(27,18,27,22)};
         var head=new DockPanel();var close=Btn("close",HidePanel,false,false);close.FontSize=15;close.Padding=new Thickness(10,3,10,3);
-        close.VerticalAlignment=VerticalAlignment.Center;close.MinHeight=33;
-        Right(head,close);Right(head,SmallButton("diagnose",()=>{HidePanel();Diagnostics();}));head.Children.Add(Sigil(blue,animate));head.Children.Add(Tone(T("tutorial"),22,"Title"));p.Children.Add(head);
+        var diagnose=SmallButton("diagnose",()=>{HidePanel();Diagnostics();});
+        foreach(var b in new[]{close,diagnose}){
+            b.VerticalAlignment=VerticalAlignment.Center;b.Height=38;b.Margin=new Thickness(3,2,2,2);
+        }
+        Right(head,close);Right(head,diagnose);head.Children.Add(Sigil(blue,animate));head.Children.Add(Tone(T("tutorial"),22,"Title"));p.Children.Add(head);
         var lessons=Lessons();
+        int basic=Array.FindIndex(lessons,s=>s.title=="save")+1;
         var step=Tone("",16,"Gold");step.Margin=new Thickness(3,4,3,0);p.Children.Add(step);
         var progress=new Grid{Height=3,Margin=new Thickness(1,6,1,11)};
         progress.SetResourceReference(Panel.BackgroundProperty,"Slot");
         var fill=new Border{RenderTransformOrigin=new Point(0,.5)};
         fill.SetResourceReference(Border.BackgroundProperty,"Glow");progress.Children.Add(fill);p.Children.Add(progress);
-        tourIndex=new ComboBox{Name="TourIndex",ItemsSource=lessons.Select((s,i)=>(i<5?"◆  ":"◇  ")+T(s.title)).ToArray(),
+        tourIndex=new ComboBox{Name="TourIndex",ItemsSource=lessons.Select((s,i)=>(i<basic?"◆  ":"◇  ")+T(s.title)).ToArray(),
             Height=39,MaxDropDownHeight=330,FontSize=17,HorizontalContentAlignment=HorizontalAlignment.Left};
         tourIndex.PreviewMouseWheel+=(o,e)=>{if(!tourIndex.IsDropDownOpen)e.Handled=true;};
         p.Children.Add(tourIndex);
@@ -137,6 +167,7 @@ public sealed partial class Manager {
         var zoom=new Border{Margin=new Thickness(11,7,11,7),IsHitTestVisible=false};glass.Children.Add(zoom);
         System.Windows.Media.RenderOptions.SetBitmapScalingMode(zoom,BitmapScalingMode.HighQuality);
         var preview=TurnTiming(100);preview.Name="TurnDemo";var buffer=DemoSlider(true);var tryKey=PracticeButton();
+        var dashDemo=PracticeDash();glass.Children.Add(dashDemo);
         var tryTurn=new DockPanel{Margin=new Thickness(14,0,14,0),VerticalAlignment=VerticalAlignment.Center};
         var turnCheck=new CheckBox{Name="PracticeTurn",Content=T("specialSheathe"),IsChecked=false,FontSize=17,VerticalAlignment=VerticalAlignment.Center};
         var effect=Tone(T("aimFirst"),16,"Rim");effect.TextAlignment=TextAlignment.Center;effect.FitWidth=true;
@@ -146,10 +177,36 @@ public sealed partial class Manager {
         glass.Children.Add(preview);glass.Children.Add(buffer);glass.Children.Add(tryKey);p.Children.Add(glass);
         var info=Text("",17,"#FFFBEA");info.Margin=new Thickness(2,3,2,7);
         var note=new ScrollViewer{Content=info,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,MaxHeight=155,MinHeight=78};
-        p.Children.Add(note);p.Children.Add(Filigree());
+        p.Children.Add(note);
+        var shortcuts=new System.Windows.Controls.Primitives.UniformGrid{Columns=2,Margin=new Thickness(0,1,0,6)};
+        int jump=-1;
+        Action<string,string> shortcut=(label,topic)=>{
+            var button=SmallButton(label=="unbound"?"tourUnbind":label,()=>{
+                int destination=Array.FindIndex(lessons,s=>s.title==topic);
+                tourIndex.SelectedIndex=destination;
+                jump=destination;
+                if(label=="unbound")practice.SelectedIndex=Array.IndexOf(VisibleChoices(0),"NONE");
+            });
+            button.Name="Learn_"+label;
+            shortcuts.Children.Add(button);
+        };
+        shortcut("unbound","button");shortcut("paddles","paddles");
+        shortcut("wheelChord","wheelSettings");shortcut("tapDash","tapDash");
+        var quickHeading=Tone(T("tourJump"),15,"Gold");
+        quickHeading.Margin=new Thickness(3,2,2,1);
+        p.Children.Add(quickHeading);p.Children.Add(shortcuts);p.Children.Add(Filigree());
+        Action demoFeedback=()=>{
+            if(tourIndex==null||tourIndex.SelectedIndex<0||lessons[tourIndex.SelectedIndex].title!="button")return;
+            info.Text=lessons[tourIndex.SelectedIndex].body+"\n"+PracticeResult();note.ScrollToTop();
+        };
+        practice.SelectionChanged+=(o,e)=>demoFeedback();
         Unparent(never);never.Content=T("skip");never.FontSize=15;never.Margin=new Thickness(0,6,0,10);p.Children.Add(never);
         var buttons=new System.Windows.Controls.Primitives.UniformGrid{Columns=2};
-        var back=Btn("prev",()=>{if(tourIndex.SelectedIndex>0)tourIndex.SelectedIndex--;},false,false);
+        var back=Btn("prev",()=>{
+            if(tourIndex.SelectedIndex==jump)tourIndex.SelectedIndex=0;
+            else if(tourIndex.SelectedIndex>0)tourIndex.SelectedIndex--;
+        },false,false);
+        back.Name="TourBack";
         var next=Btn("next",()=>{if(tourIndex.SelectedIndex==lessons.Length-1)HidePanel();else tourIndex.SelectedIndex++;},true,false);
         foreach(var b in new[]{back,next}){b.MinHeight=37;b.Padding=new Thickness(5,4,5,4);buttons.Children.Add(b);}
         p.Children.Add(buttons);
@@ -177,19 +234,24 @@ public sealed partial class Manager {
         tourIndex.SelectionChanged+=(o,e)=>{
             int i=tourIndex.SelectedIndex;if(i<0)return;
             var lesson=lessons[i];var title=lesson.title;
-            SwitchHome((returnDiagram&&i<5)||title=="studio"||title=="combo"||title=="paddles",false);
+            jump=-1;
+            quickHeading.Visibility=shortcuts.Visibility=i==0?Visibility.Visible:Visibility.Collapsed;
+            note.MinHeight=i==0?48:78;
+            SwitchHome((returnDiagram&&i<basic&&title!="button")||title=="studio"||title=="combo"||title=="paddles",false);
             target=lesson.target;target.BringIntoView();
-            step.Text=T(lesson.phase)+"   ·   "+(i<5?(i+1)+" / 5":(i-4)+" / "+(lessons.Length-5));
-            info.Text=lesson.body;note.ScrollToTop();
+            int number=i<basic?i+1:i-basic+1,total=i<basic?basic:lessons.Length-basic;
+            step.Text=T(lesson.phase)+"   ·   "+number+" / "+total;
+            info.Text=lesson.body;note.ScrollToTop();demoFeedback();
             back.IsEnabled=i>0;
             next.Content=T(title=="save"?"tourMore":i==lessons.Length-1?"start":"next");
             begin.Visibility=title=="save"?Visibility.Visible:Visibility.Collapsed;
-            fill.RenderTransform=new ScaleTransform(i<5?(i+1.0)/5:(i-4.0)/(lessons.Length-5),1);
+            fill.RenderTransform=new ScaleTransform((double)number/total,1);
+            dashDemo.Visibility=title=="tapDash"?Visibility.Visible:Visibility.Collapsed;
             preview.Visibility=title=="resume"?Visibility.Visible:Visibility.Collapsed;
             buffer.Visibility=title=="chord"?Visibility.Visible:Visibility.Collapsed;
             tryKey.Visibility=title=="button"?Visibility.Visible:Visibility.Collapsed;
             tryTurn.Visibility=title=="turnReview"?Visibility.Visible:Visibility.Collapsed;
-            zoom.Visibility=title=="turnReview"||title=="resume"||title=="button"||title=="chord"?Visibility.Collapsed:Visibility.Visible;
+            zoom.Visibility=title=="tapDash"||title=="turnReview"||title=="resume"||title=="button"||title=="chord"?Visibility.Collapsed:Visibility.Visible;
             screen.UpdateLayout();
             refresh();
             // BringIntoView scrolls asynchronously when the list is clipped.
@@ -203,7 +265,22 @@ public sealed partial class Manager {
         var before=json.Serialize(data);bool pending=dirty;
         Guide();
         var lessons=Lessons();
-        if(lessons[4].title!="save"||lessons.Length!=25||lessons.Any(x=>x.target==null||x.target.Visibility!=Visibility.Visible))throw new Exception("guide targets");
+        if(lessons[3].title!="button"||lessons[4].title!="save"||lessons.Length!=25||lessons.Any(x=>x.target==null||x.target.Visibility!=Visibility.Visible))throw new Exception("guide targets");
+        Action<string> click=name=>ControlsOf<Button>(overlay).Single(c=>c.Name==name).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        RenderTest(dir,"tour-start");
+        foreach(string label in new[]{"unbound","paddles","wheelChord","tapDash"}){
+            click("Learn_"+label);screen.UpdateLayout();
+            string target=label=="unbound"?"button":label=="wheelChord"?"wheelSettings":label;
+            if(lessons[tourIndex.SelectedIndex].title!=target)throw new Exception("guide shortcut "+label);
+            if(label=="unbound"&&PracticeResult()!=T("unbindHelp"))throw new Exception("guide clear");
+            if(label=="tapDash"){
+                var slider=ControlsOf<Slider>(overlay).Single(s=>s.Name=="DashDemo");
+                var caption=ControlsOf<GameLabel>(overlay).Single(s=>s.Name=="DashResult");
+                slider.Value=data.dashMs-10;if(!caption.Text.Contains(T("evade")))throw new Exception("practice evade");
+                slider.Value=data.dashMs;if(!caption.Text.Contains(T("dash")))throw new Exception("practice sprint");
+            }
+            click("TourBack");if(tourIndex.SelectedIndex!=0)throw new Exception("guide back");
+        }
         for(int i=0;i<lessons.Length;i++){
             tourIndex.SelectedIndex=i;screen.UpdateLayout();
             string title=lessons[i].title;
@@ -212,7 +289,11 @@ public sealed partial class Manager {
                 demo.IsChecked=true;demo.RaiseEvent(new RoutedEventArgs(CheckBox.ClickEvent));
                 RenderTest(dir,"tour-stick");
             }
-            if(title=="button")practice.SelectedIndex=Array.IndexOf(VisibleChoices(0),"R1");
+            if(title=="button"){
+                string occupied=ViewBinding(1,Effective(data,1,weapon));
+                practice.SelectedIndex=Array.IndexOf(VisibleChoices(0),occupied);
+                if(occupied!="NONE"&&!PracticeResult().Contains(NameOf(1)))throw new Exception("practice conflict");
+            }
             if(title=="resume")ControlsOf<ComboBox>(overlay).Single(s=>s.Name=="TurnDemo").SelectedIndex=1;
             if(title=="chord")ControlsOf<Slider>(overlay).Single(s=>s.Name=="BufferDemo").Value=85;
             if(title=="paddles"&&(!useDiagram||lessons[i].target!=manageRoutes||manageRoutes.ActualWidth<1))throw new Exception("paddle guide target");
