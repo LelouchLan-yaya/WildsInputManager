@@ -14,7 +14,7 @@ using System.Collections.Generic;
 using Microsoft.Win32;
 using System.Diagnostics;
 
-[assembly: System.Reflection.AssemblyVersion("0.22.0.0")]
+[assembly: System.Reflection.AssemblyVersion("0.23.0.0")]
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.8")]
 [assembly: System.Reflection.AssemblyProduct("Wilds Input Manager")]
 
@@ -24,6 +24,7 @@ public sealed class Layout {
     public int mapHoldMs{get;set;}
     public string wheelMode{get;set;}
     public int wheelMs{get;set;}
+    public Dictionary<string,string> itemBar{get;set;}
     public List<Manager.Route> routes{get;set;}
     public bool diveTrace{get;set;}
     public bool holdAttack{get;set;}
@@ -67,7 +68,7 @@ public sealed partial class Manager : Window {
         Layout v;
         try{v=json.Deserialize<Layout>(s);}
         catch(Exception){throw new IOException(T("invalid"));}
-        if(v==null||v.dashMs<100||v.dashMs>400||v.dashMs%10!=0||!WheelModes.Contains(v.wheelMode)||v.mapHoldMs<500||v.mapHoldMs>1500||v.mapHoldMs%50!=0||v.wheelMs<100||v.wheelMs>500||v.wheelMs%10!=0||v.diveMs<30||v.diveMs>Layout.MaxDiveMs||v.diveMs%10!=0||v.comboMs<10||v.comboMs>100||v.comboMs%5!=0||!ValidRoutes(v.routes)||!ValidTurns(v.turns)||!ValidExtras(v)||v.style<0||v.style>=labels.Length||v.bindings==null||v.bindings.Count!=14||
+        if(v==null||v.dashMs<100||v.dashMs>400||v.dashMs%10!=0||!WheelModes.Contains(v.wheelMode)||v.mapHoldMs<500||v.mapHoldMs>1500||v.mapHoldMs%50!=0||v.wheelMs<100||v.wheelMs>500||v.wheelMs%10!=0||v.diveMs<30||v.diveMs>Layout.MaxDiveMs||v.diveMs%10!=0||v.comboMs<10||v.comboMs>100||v.comboMs%5!=0||!ValidBar(v.itemBar)||!ValidRoutes(v.routes)||!ValidTurns(v.turns)||!ValidExtras(v)||v.style<0||v.style>=labels.Length||v.bindings==null||v.bindings.Count!=14||
            !key.All(k=>v.bindings.ContainsKey(k)&&v.bindings.ContainsValue(k))||
            !json.Deserialize<Dictionary<string,object>>(s).ContainsKey("enabled"))
             throw new IOException(T("invalid"));
@@ -99,6 +100,7 @@ public sealed partial class Manager : Window {
         return product+(T("title")==product?"":"  ·  "+T("title"))+(dirty?"  •  "+T("unsaved"):"");
     }
     sealed class Receipt{
+        public Dictionary<string,string> itemBar{get;set;}
         public string revision{get;set;} public string edition{get;set;} public string state{get;set;}
         public int? routeCount{get;set;}
         public int[] routeMissing{get;set;}
@@ -134,6 +136,7 @@ public sealed partial class Manager : Window {
         if(turn==null||turn.edition!=game||turn.revision!=revision)return null;
         if(turn.state=="error")return "hotTurns";
         if(turn.state!=(pad.state=="off"?"off":"active"))return null;
+        if(assists!=null&&!BarMatches(assists.enabled?assists.itemBar:null,pad.itemBar))return "barFailed";
         if(assists!=null&&assists.enabled&&assists.tapDash){
             int scope=Enumerable.Range(0,14).Select(i=>Wp(i)).ToList().IndexOf(pad.profile);
             if((pad.dashMs??0)!=(SplitDash(assists,scope)?assists.dashMs:0))return "hotBuffer";
@@ -230,7 +233,7 @@ public sealed partial class Manager : Window {
             next.holdAttack=data.holdAttack;next.holdItem=data.holdItem;next.holdGather=data.holdGather;
             next.tapDash=data.tapDash;next.dashMs=data.dashMs;
             next.comboBuffer=data.comboBuffer;next.comboMs=data.comboMs;next.diveTrace=data.diveTrace;next.comboTrace=data.comboTrace;next.diveGrace=data.diveGrace;next.diveMs=data.diveMs;next.wheelMs=data.wheelMs;next.mapHoldMs=data.mapHoldMs;
-            next.routes=data.routes;next.turns=data.turns;next.learnTurns=data.learnTurns;
+            next.itemBar=data.itemBar;next.routes=data.routes;next.turns=data.turns;next.learnTurns=data.learnTurns;
             if(next.weapons!=null&&next.weapons.Count>0){next.schema=2;next.actions=new Dictionary<string,string>();}
             data=next;data.style=s;
         }else{

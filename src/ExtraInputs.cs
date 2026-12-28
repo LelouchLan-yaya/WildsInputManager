@@ -26,7 +26,7 @@ public sealed partial class Manager {
         return "HID "+key.Substring(10)+" · "+key.Substring(5,4);
     }
     static bool RequiresNewInputs(Layout l){
-        return l.tapDash||l.actions!=null&&l.actions.ContainsValue("NONE")||
+        return HasBar(l)||l.tapDash||l.actions!=null&&l.actions.ContainsValue("NONE")||
             l.weapons!=null&&l.weapons.Values.Any(w=>w.ContainsValue("NONE"))||
             l.routes!=null&&l.routes.Any(r=>r.on&&(r.input.Any(ExtraCode)||r.output.Contains(actionIds[14])));
     }

@@ -1,8 +1,23 @@
-# Wilds Input Manager · 0.22.0
+# Wilds Input Manager · 0.23.0 preview
 
 A community-made controller editor for Monster Hunter Wilds and Ascendance on Windows x64 with .NET Framework 4.8. The two games keep separate settings. The editor can close during play unless you use direct Edge or HID paddle input.
 
-**Upgrading** — Close the game and old manager. Extract and launch the new EXE. Check the game folder and update scripts for each game separately. These controls require the 0.22.0 main script. The framework and direction script are unchanged.
+**Upgrading** — Close the game and old manager. Extract and launch the new EXE. Check the game folder and update scripts for each game separately. Item bar controls require the 0.23.0 main script. The framework and direction script are unchanged.
+
+## Sprinting scrolls the item bar
+
+1. Open **Input assists → Radial menu controls → Item bar & radial pages**, or select the dash button on the controller diagram.
+2. If Circle / B scrolls right, click **Unbind next item**. To keep scrolling right, set **Next item** to a spare button instead. Check for conflicts with sprinting, the wheel trigger and page selection.
+3. Apply and save. Try both orders, opening the wheel while running and starting a sprint with the wheel open. Close the wheel and check menu cancel.
+4. Select **Game default** to revert a single action. **Defaults** on this page clears only these eight overrides. Apply and save again.
+
+The two item directions, two ammo/coating directions and four radial pages are shared across weapons in this game profile. Direct controls outside the wheel stay native. Your in-game control type matters. Type 1 hints are examples. In-game prompts may still show the original button. A Wilds test confirmed blocking right scroll while retaining left scroll and menu cancel. Other bindings, layouts and Ascendance still need live testing.
+
+## Controller works in the game but the editor shows no input
+
+Open **Input source** in the controller editor or diagnostics. Leave it on Automatic and press a face button. If several controllers are connected, pick a source and check the displayed button, then apply. This local preference only affects the editor. It is separate from the icon layout and shared profiles.
+
+For Steam Controller (2026), use Xbox icons (Type 1). Keep Steam running with Steam Input enabled and a plain Gamepad layout for the game. Try the direct Steam Controller source or XInput. If a receiver is detected without input, wake the controller or try USB. You can still edit and save using the mouse. Native Steam hardware is awaiting confirmation. Touch surfaces, grip buttons and gyro are outside this preview.
 
 ## 0.22.0 preview controls
 

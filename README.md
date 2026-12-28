@@ -6,9 +6,15 @@
 
 14 种武器独立保存布局，装备后自动切换。游戏开着也能改，点「保存配置」后等管理器确认即可。
 
-[**下载 Windows 版**](https://github.com/LelouchLan-yaya/WildsInputManager/releases/latest) · [中文使用说明](dist/使用说明.md) · [English quick start](dist/Quick-start.md) · [更新记录](https://github.com/LelouchLan-yaya/WildsInputManager/releases) · [开发日志与视频分镜](docs/Devlog-2026-12-12-13.md)
+[**下载 Windows 稳定版**](https://github.com/LelouchLan-yaya/WildsInputManager/releases/latest) · [中文使用说明](dist/使用说明.md) · [English quick start](dist/Quick-start.md) · [更新记录](https://github.com/LelouchLan-yaya/WildsInputManager/releases) · [开发日志与视频分镜](docs/Devlog-2026-12-12-13.md)
 
 ![手柄编辑主页，选中 R1 后在右侧查看并调整关联动作](docs/images/wilds.png)
+
+## [0.23.0 预发布版 1 · 下载与更新说明](https://github.com/LelouchLan-yaya/WildsInputManager/releases/tag/v0.23.0-preview.1)
+
+按 ○／B 冲刺会切换道具时，打开「操作辅助 → 快捷盘操作 → 道具栏与快捷盘切页」，选择「解除道具右切」或给「下一件道具」指定其他按键，应用后保存。默认沿用游戏。盘内改键需要配套的 0.23.0 主脚本。菜单确认、取消和关盘时的直接操作保留原行为。
+
+「手柄编辑 → 输入来源」可以查看实际按键，手动选择 Steam Controller、XInput 或系统提供的其他来源。Steam Controller（2026）建议选择类型 1 图标，保留 Steam Input 的标准手柄布局。硬件兼容性待真机验证。详见[中文说明](dist/使用说明.md)和[英文说明](dist/Quick-start.md)。最新正式版不包含这些预览功能。
 
 ## 按住连用与键鼠操作
 
@@ -87,11 +93,11 @@ Xbox 和 Switch Pro 用 **↑** 召唤鹭鹰龙，**LB / L** 冲刺。短按 **V
 
 **[0.22.0 预发布版](https://github.com/LelouchLan-yaya/WildsInputManager/releases/tag/v0.22.0-preview.1)**　新增组合键开盘、单动作解绑、同键轻按回避与长按冲刺、独立背键学习。直接读取 Edge 或 HID 时需保持管理器运行。镜像按键无法单独区分，支持键盘映射的手柄可用 F13–F24。详见[使用说明](dist/使用说明.md)。预览功能已完成离线模拟，待实机验证。
 
-**升级至 0.22.0 时**　请先退出游戏和管理器，解压新版并运行其中的 EXE。选择「荒野」或「凌越」，点击主页下方的「更新脚本…」，核对游戏目录后点「更新脚本」。两款游戏分别检查。显示「脚本已安装」即可跳过。从 0.19.x 升级也要更新主脚本。可在「操作辅助」勾选「记录组合键测试（本地）」，分别在关闭优化、40 和 85 毫秒下测试。测完取消勾选并保存。从 0.20.0 至 0.20.2 升级也请更新方向脚本。按住连用需要 0.21.0 主脚本，内置框架保持不变。安装文件已包含在 EXE 中，无需联网。
+**升级至 0.23.0 预发布版时**　请先退出游戏和管理器，解压新版并运行其中的 EXE。选择「荒野」或「凌越」，点击主页下方的「更新脚本…」，核对游戏目录后点「更新脚本」。两款游戏分别检查。显示「脚本已安装」即可跳过。从 0.19.x 升级也要更新主脚本。可在「操作辅助」勾选「记录组合键测试（本地）」，分别在关闭优化、40 和 85 毫秒下测试。测完取消勾选并保存。从 0.20.0 至 0.20.2 升级也请更新方向脚本。按住连用需要 0.21.0 主脚本，内置框架保持不变。安装文件已包含在 EXE 中，无需联网。
 
 需要 Windows x64、.NET Framework 4.8 和 Steam 版游戏。界面支持 15 种语言，提供五套手柄图标。手柄改键与键鼠绑定相互独立。
 
-1. 在 [Releases](https://github.com/LelouchLan-yaya/WildsInputManager/releases/latest) 下载文件名以 **Unified.zip** 结尾的玩家包，解压后运行 `WildsInputManager.exe`。
+1. 从 [稳定版](https://github.com/LelouchLan-yaya/WildsInputManager/releases/latest) 或 [0.23.0 预发布版](https://github.com/LelouchLan-yaya/WildsInputManager/releases/tag/v0.23.0-preview.1) 下载文件名以 **Unified.zip** 结尾的玩家包，解压后运行 `WildsInputManager.exe`。
 2. 选手柄和游戏。游戏内图标选同一编号，先还原 Steam Input 和手柄软件里的按键交换。
 3. 退出游戏，在「游戏管理」核对目录。已有可用的 REFramework 可以保留。缺少框架时，点「安装框架」，可勾选「同时安装或更新改键脚本」并确认安装非官方兼容版。
 4. 按提示点「安装脚本」或「更新脚本」。只替换有差异的脚本，旧文件自动备份，已有配置保留。看到「脚本已安装」后选预设，勾选「启用改键」并保存。从 Steam 启动游戏。
@@ -109,6 +115,12 @@ Xbox 和 Switch Pro 用 **↑** 召唤鹭鹰龙，**LB / L** 冲刺。短按 **V
 ## English
 
 Remap controller actions for **Monster Hunter Wilds** and **Ascendance** while keeping menu navigation intact. Set a shared layout, override it per weapon and switch automatically when you equip a different weapon. Save changes while playing, adjust the two-button input window, or choose when Focus Mode regains control of your facing.
+
+## [0.23.0 preview 1 · Download and release notes](https://github.com/LelouchLan-yaya/WildsInputManager/releases/tag/v0.23.0-preview.1)
+
+**Does sprinting with Circle / B scroll through items?** Open **Input assists → Radial menu controls → Item bar & radial pages**. Choose **Unbind next item** or assign another button, then apply and save. Update the main script to 0.23.0 for each game you use. The in-game prompt may still show the original button.
+
+**Is your controller missing in the editor?** Try **Input source** in the controller editor. Steam Controller (2026) support is experimental and awaits hardware verification. Use Type 1 icons and a standard Steam Input gamepad layout. See the [quick start](dist/Quick-start.md) for setup and test coverage.
 
 ## Hold to repeat and mouse controls
 
@@ -134,11 +146,11 @@ Release to stop retrying. Retries pause while riding a Seikret, using the radial
 
 **[0.22.0 prerelease](https://github.com/LelouchLan-yaya/WildsInputManager/releases/tag/v0.22.0-preview.1)** — Radial menu chords, individual unbinding, tap to evade / hold to dash, and paddle learning. Direct Edge and HID inputs require the editor to stay open. Mirrored inputs need an independent hardware assignment such as F13–F24. See the [quick start](dist/Quick-start.md). Tested offline, awaiting in-game verification.
 
-**Upgrading to 0.22.0**　Close the game and editor. Extract the new ZIP and run the new EXE. Select Wilds or Ascendance, click **Update scripts…** at the bottom of the main screen, check the game folder and click **Update scripts**. Repeat for the other game if needed. Skip this step if you see **Scripts installed**. The attack-pair recorder requires the 0.20.0 main Lua script. Update it even if you already use 0.19.x. Dive grace still supports up to 500 ms. Update the direction script when upgrading from 0.20.0 through 0.20.2. Hold to repeat requires the 0.21.0 main script and the optional framework is unchanged. If REFramework is missing, **Install framework** offers to install both scripts at the same time. Script updates leave existing configurations and frameworks intact.
+**Upgrading to the 0.23.0 preview**　Close the game and editor. Extract the new ZIP and run the new EXE. Select Wilds or Ascendance, click **Update scripts…** at the bottom of the main screen, check the game folder and click **Update scripts**. Repeat for the other game if needed. Skip this step if you see **Scripts installed**. The attack-pair recorder requires the 0.20.0 main Lua script. Update it even if you already use 0.19.x. Dive grace still supports up to 500 ms. Update the direction script when upgrading from 0.20.0 through 0.20.2. Hold to repeat requires the 0.21.0 main script and the optional framework is unchanged. If REFramework is missing, **Install framework** offers to install both scripts at the same time. Script updates leave existing configurations and frameworks intact.
 
 In Focus, attacks normally follow the reticle. Select **Recommended** or **More moves**, check the moves you want and choose how long stick input takes priority. Suggestions are optional. Individual moves still need in-game verification. Training logging is available under **Diagnostics**.
 
-[Download the Unified ZIP](https://github.com/LelouchLan-yaya/WildsInputManager/releases/latest) · [Installation and controls](dist/Quick-start.md) · [Compatibility](dist/Third-party.md)
+[Download the stable Unified ZIP](https://github.com/LelouchLan-yaya/WildsInputManager/releases/latest) · [Installation and controls](dist/Quick-start.md) · [Compatibility](dist/Third-party.md)
 
 ## 开发与许可
 

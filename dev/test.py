@@ -79,6 +79,85 @@ sdk={find_type_definition=function(n)if n=="System.Array" then return {get_metho
 re={on_draw_ui=function()end,on_pre_application_entry=function(n,f) tick=f end}
 json={load_file=function()return cfg end,dump_file=function(n,t)report=t end}
 log={info=function()end}
+-- Dedicated HUD slots and the original gamepad cache. Forbid any write
+-- to the UI binding table or cache, even while changing profiles.
+local funcs={[83]="ITEM_LEFT",[84]="ITEM_RIGHT",[93]="BULLET_ITEM_UP",[94]="BULLET_ITEM_DOWN",
+ [110]="PALLET_LEFT",[111]="PALLET_RIGHT",[112]="PALLET_UP",[113]="PALLET_DOWN",
+ [551]="PALLET_LEFT_ON",[552]="PALLET_RIGHT_ON",[553]="PALLET_UP_ON",[554]="PALLET_DOWN_ON"}
+local cacheIdentity=u._GameKeyInfoArray
+u._Keys=collection({})
+local uiMax=569
+for _,entry in ipairs(ui) do uiMax=math.max(uiMax,entry[1]) end
+for id=0,uiMax do
+ u._Keys[id]={call=function(self,method,val)
+  if method=="set_Success" then self.success=val;return end
+  if method=="get_Success" then return self.success or false end
+  if method=="get_OnTrigger" then return self.trigger or false end
+  if method=="get_On" then return self.down or false end
+  if method=="get_Repeat" then return self.rep or false end
+  error(method)
+ end}
+end
+local lookup=sdk.find_type_definition
+sdk.find_type_definition=function(n)
+ if n=="app.GUI020006PartsSlider" or n=="app.GameInputManager" then
+  local function typeOf(name)return {get_full_name=function()return name end} end
+  return {get_method=function(t,k)return {name=k,
+   get_param_types=function()return k=="callbackOther" and {typeOf("ace.GUIDef.BUTTON_SLOT"),1,2,3} or {} end,
+   get_return_type=function()return typeOf("System.Void")end} end}
+ end
+ if n~="app.GUIFunc.TYPE" then return lookup(n) end
+ local fields={}
+ for id,name in pairs(funcs) do
+  fields[#fields+1]={is_literal=function()return true end,get_data=function()return id end,get_name=function()return name end}
+ end
+ return {get_fields=function()return fields end}
+end
+local getManager,getGui=manager.call,gui.call
+manager.call=function(self,name,...)
+ if name=="get_DeviceStyle" then return self.style or 2 end
+ return getManager(self,name,...)
+end
+gui.call=function(self,name,...)
+ if name=="isSliderOpenMode" then return self.open end
+ return getGui(self,name,...)
+end
+sdk.hook=function(method,pre,post)
+ if method.name=="callbackOther" then blockBar=pre
+ elseif method.name=="updateUIInput" then endInput=post
+ else error(method.name) end
+end
+sdk.to_int64=function(x)return x end
+sdk.PreHookResult={SKIP_ORIGINAL=15}
+blockBar=nil;endInput=nil
+function barFrame(open,button,edge,pc,sealed,expect,skip)
+ gui.open=open;manager.style=pc and 1 or 2;u._SealAll=sealed
+ assert(cacheIdentity==u._GameKeyInfoArray)
+ for i=0,uiMax do
+  local k=u._Keys[i]; k.trigger=false;k.down=false;k.rep=false;k.success=false
+ end
+ local original={}
+ for i,entry in ipairs(ui) do
+  local row=cacheIdentity[i-1]
+  assert(row._InputIndex==entry[1] and row._KeyIndex==entry[2])
+  if entry[2]==button then
+   local k=u._Keys[entry[1]]
+   k.down=true;k.trigger=edge=="press";k.rep=edge=="repeat"
+   k.success=edge~="hold";original[entry[1]]=k.success
+  end
+ end
+ if endInput then assert(endInput(11)==11) end
+ for i=0,uiMax do
+  local want=expect[i]
+  if want==nil then want=original[i] or false end
+  assert(u._Keys[i].success==want,"unexpected pulse "..i.." "..tostring(report.barError))
+ end
+ for slot=0,2 do
+  local ignored=blockBar and blockBar({[3]=slot})==15 or false
+  assert(ignored==(skip==slot),"unexpected item event "..slot)
+ end
+ gui.open=false;manager.style=2;u._SealAll=false
+end
 time=0
 os.clock=function()return time end
 function check_native_map()
@@ -243,6 +322,53 @@ def hot_cases(base):
     assert g.report.actions.ITEM.physical=='R3'
     print('PASS: live saves, delayed recovery, dropped overrides, disable, re-enable, latest revision',g.report.edition)
 hot_cases(basecfg)
+def bar_cases(base):
+    import uuid
+    start(base)
+    def change(bar=None,enabled=True):
+        layout=dict(base,revision=uuid.uuid4().hex,enabled=enabled,actions={'DASH':'E','DODGE':'E','SIT':'E'})
+        if bar is not None:layout['itemBar']=bar
+        g.cfg=lua.table_from(layout,recursive=True)
+        g.advance(260)
+        return layout['revision']
+    def check(key=7,edge="press",want=None,skip=None,opened=True,pc=False,sealed=False):
+        g.barFrame(opened,key,edge,pc,sealed,lua.table_from(want or {}),skip)
+        assert not g.report.barError,g.report.barError
+    check()
+    rev=change({'ITEM_RIGHT':'NONE'})
+    assert g.report.revision==rev and g.report.itemBar.ITEM_RIGHT=='NONE' and g.report.actions.DASH.physical=='E'
+    for edge in ('press','repeat','hold'):
+        check(edge=edge,skip=1)
+        check(edge=edge,opened=False)
+        check(edge=edge,pc=True)
+        check(edge=edge,sealed=True)
+        check(6,edge)
+    for bad in ({'DECIDE':'S'},{'ITEM_RIGHT_DIRECT':'NONE'},{'PALLET_UP_ON':'S'},{'ITEM_LEFT':'BOTH'},{'ITEM_RIGHT':'LU'}):
+        assert change(bad)==g.report.rejectedRevision
+        check(skip=1)
+    change({'ITEM_LEFT':'NONE'})
+    check(6,skip=0)
+    check()
+    target={'ITEM_LEFT':'L2','ITEM_RIGHT':'R2','BULLET_ITEM_UP':'LEFT','BULLET_ITEM_DOWN':'L3',
+            'PALLET_UP':'N','PALLET_DOWN':'NONE','PALLET_RIGHT':'R3','PALLET_LEFT':'W'}
+    change(target)
+    dest={83:9,84:12,93:2,94:10,110:6,111:13,112:4,113:-1,551:6,552:13,553:4,554:-1}
+    for key in range(14):
+        check(key,want={i:key==k for i,k in dest.items()})
+        check(key,'hold',want={i:i>=551 and key==k for i,k in dest.items()})
+        check(key,'repeat',want={i:(i<110 or i>=551) and key==k for i,k in dest.items()})
+        check(key,opened=False)
+        check(key,pc=True)
+        check(key,sealed=True)
+    change(enabled=False)
+    check()
+    assert g.report.state=='off' and not g.report.itemBar
+    change({'PALLET_UP':'DOWN'})
+    check(1,want={112:True,553:True})
+    change()
+    check()
+    print("PASS: 8 radial actions, hold aliases, protected direct/menu, closed, PC, seal, reset, unchanged cache",g.report.edition)
+bar_cases(basecfg)
 def buffer_cases(layout):
     start(layout)
     assert g.report.comboMs == 0
@@ -257,7 +383,9 @@ def buffer_cases(layout):
      return find(n)
     end
     local count=0
+    local hookUI=sdk.hook
     sdk.hook=function(method,before,after)
+     if type(method)=="table" then return hookUI(method,before,after) end
      count=count+1
      if method=="updateCommand" then
          assert(count==2)
@@ -551,7 +679,7 @@ def buffer_cases(layout):
         local hook=sdk.hook
         testNative=nil
         sdk.hook=function(m,pre,post)
-            if type(m)=="table" then assert(not testNative);testNative=pre;return end
+            if type(m)=="table" and not m.name then assert(not testNative);testNative=pre;return end
             return hook(m,pre,post)
         end
         sdk.to_int64=function(x)return x end
@@ -943,6 +1071,27 @@ def buffer_cases(layout):
         tapFrame(10,"R",".",".")
         tapFrame(10,"T",".",".");tapFrame(300,"R",".",".")
     """)
+    for mode in ('hold','toggle'):
+        update(schema=2,actions={"DASH":"E","DODGE":"E","SIT":"E"},tapDash=True,dashMs=180,
+               wheelMode=mode,itemBar={"ITEM_RIGHT":"NONE"})
+        assert not g.report.barError and g.report.itemBar.ITEM_RIGHT=="NONE",(g.report.barError,g.report.note,g.report.rejection)
+        g.toggle=mode=='toggle'
+        lua.execute("""
+            local function run(dt,src,wheel,run)
+                time=time+(dt-12)/1000
+                mapped({[7]=src,[8]=src,[9]=src,[14]=wheel},{[7]=".",[8]=".",[9]=run},
+                    function(c,h)h.sheathed=true end)
+            end
+            local open=toggle and "." or "H"
+            local close=toggle and "T" or "R"
+            run(10,"T",".",".");run(100,"H",".",".");run(90,"H",".","T")
+            run(10,"H","T","H");run(12,"H",toggle and "R" or "H","H");run(12,"H",open,"H")
+            run(10,"H",close,"H");run(10,"H",toggle and "R" or ".","H");run(10,"R",".","R")
+            run(10,".","T",".");run(12,"T",toggle and "R" or "H",".");run(12,"R",open,".")
+            run(10,"T",open,".");run(100,"H",open,".");run(90,"H",open,"T")
+            run(10,"R",open,"R");run(10,".",close,".")
+        """)
+    print("PASS: sprint before and after radial, hold and toggle, no late dodge",g.report.edition)
     update(schema=2,actions={"DASH":"E","DODGE":"E","SIT":"E"})
     assert g.report.dashMs==0
     update(routes=[action])
@@ -1149,6 +1298,7 @@ g.ui=lua.table_from(table('UI'),recursive=True)
 assert betaCase(basecfg).state=='error'
 exported_presets(1)
 hot_cases(b)
+bar_cases(b)
 buffer_cases(b)
 r=betaCase(b)
 assert r.state=='active' and r.checked==29 and r.rechecked and r.uiEntries==521,r.note

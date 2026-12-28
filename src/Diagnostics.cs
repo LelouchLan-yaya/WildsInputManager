@@ -50,6 +50,7 @@ public sealed partial class Manager {
                 line(T("paddles"),String.Join(" / ",raw.Select(ExtraLabel))+"   ·   "+T(ready?"paddleHelp":dirty?"unsaved":"failed"),ready?0:-1);
             }
         }
+        p.Children.Add(SmallButton("source",InputSource));
         bool found=IsGame(root,edition);
         line(EditionLabel(edition),found?root:T("wrongFolder"),found?1:-1);
         try{

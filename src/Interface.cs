@@ -138,6 +138,7 @@ public sealed partial class Manager{
     }
     void OpenWheel(){
         var p=PanelBase("wheelSettings");
+        var itemBar=SmallButton("itemBar",OpenBar,true);itemBar.Name="ItemBar";p.Children.Add(itemBar);
         p.Children.Add(SmallButton("wheelChord",()=>{HidePanel();Studio(false,new string[0],null,false,null,true);}));
         p.Children.Add(Caption(T("wheelChordHelp"),"Rim",15));
         p.Children.Add(Filigree());

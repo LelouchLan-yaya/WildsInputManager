@@ -108,10 +108,13 @@ public sealed partial class Manager {
     void StopPad(){
         if(padClock!=null){padClock.Stop();padClock=null;}
         if(monitor!=null){monitor.Dispose();monitor=null;}
-        padFrame=null;previousMask=-2;
+        padFrame=null;previousMask=-2;lastPort="";steamIdle=false;
     }
     void TickPad(){
         if(monitor==null||padFrame==null||WindowState==WindowState.Minimized)return;
+        if(lastPort!=monitor.current||steamIdle!=monitor.waiting){
+            lastPort=monitor.current;steamIdle=monitor.waiting;previousMask=-2;
+        }
         DeliverPad(monitor.mask);
     }
     void DeliverPad(int mask){
@@ -252,7 +255,7 @@ public sealed partial class Manager {
                 signal.Text=T("trigger")+"   ·   "+String.Join(" + ",marked.Where(ExtraCode).Select(ExtraLabel));
                 return;
             }
-            signal.Text=mask<0?T("noPad"):mask==0?T("padReady"):String.Join("  +  ",routeKeys.Where((k,i)=>(mask&(1<<i))!=0).Select(KeyLabel));
+            signal.Text=mask<=0?PadState(mask):String.Join("  +  ",routeKeys.Where((k,i)=>(mask&(1<<i))!=0).Select(KeyLabel));
         };
         padFrame(-1);
         showKeys=()=>{
@@ -430,7 +433,7 @@ public sealed partial class Manager {
         overlay.Children.Add(frame);
         if(quick)edit(QuickRoute(),true);else if(trigger!=null)edit(existing,false);else if(listFirst)showList();else showKeys();
         if(!sandbox){
-            monitor=new PadMonitor(data.style);
+            monitor=NewMonitor();
             padClock=new DispatcherTimer(DispatcherPriority.Background){Interval=TimeSpan.FromMilliseconds(16)};
             padClock.Tick+=(o,e)=>TickPad();padClock.Start();
         }

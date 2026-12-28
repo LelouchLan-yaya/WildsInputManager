@@ -36,41 +36,120 @@ internal sealed class PadMonitor : IDisposable {
     int busy;
     volatile bool stopped;
     internal volatile int mask=-1;
-    internal PadMonitor(int s){style=s;timer=new Timer(Poll,null,0,Timeout.Infinite);}
-    uint slot;
-    bool hid;
-    int Read(uint id,bool useHid){
-        if(useHid){
-            Joy j=new Joy{size=52,flags=255};
-            return joyGetPosEx(id,ref j)==0?Hid(j,style==2):-1;
+    [StructLayout(LayoutKind.Sequential,CharSet=CharSet.Unicode)]
+    struct Caps {
+        public ushort vendor,product;
+        [MarshalAs(UnmanagedType.ByValTStr,SizeConst=32)] public string name;
+        [MarshalAs(UnmanagedType.ByValArray,SizeConst=19)] public uint[] metrics;
+        [MarshalAs(UnmanagedType.ByValTStr,SizeConst=32)] public string reg;
+        [MarshalAs(UnmanagedType.ByValTStr,SizeConst=260)] public string oem;
+    }
+    [DllImport("winmm.dll")] static extern uint joyGetDevCapsW(UIntPtr id,out Caps caps,uint size);
+    internal const string Steam="Steam Controller";
+    internal volatile SteamPad.Port[] ports=new SteamPad.Port[0];
+    internal volatile string[] available=new string[0];
+    internal volatile string current="";
+    internal volatile string preference="";
+    internal volatile bool waiting;
+    readonly bool[] xslots=new bool[4];
+    readonly int[] layouts=new int[16];
+    readonly bool[] hasZ=new bool[16];
+    readonly string[] labels=new string[22];
+    readonly int[] sample=new int[22],last=new int[22];
+    int selected=-1,lastProbe;
+    bool scanned;
+    internal PadMonitor(int s,string preferred){
+        style=s;preference=preferred;
+        for(int i=0;i<22;i++){
+            labels[i]=i==21?"PlayStation HID":i==4?Steam:i<4?"XInput "+(i+1):"WinMM "+(i-4);
+            last[i]=-1;
         }
-        State x;
-        return XInputGetState(id,out x)==0?Xbox(x):-1;
+        timer=new Timer(Poll,null,Timeout.Infinite,Timeout.Infinite);timer.Change(0,Timeout.Infinite);
+    }
+    int Family(Caps info){
+        if(info.vendor==0x054c)return 1;
+        if(info.vendor==0x057e)return 2;
+        string name=(info.name??"").ToLowerInvariant();
+        if(info.vendor==0x045e||name.Contains("xbox")||name.Contains("xinput"))return 3;
+        if(info.vendor==0x28de)return 0; // Raw HID or Steam Input, never guessed as a PS controller.
+        if(name.Contains("dualsense")||name.Contains("dualshock")||name.Contains("wireless controller"))return 1;
+        if(name.Contains("pro controller"))return 2;
+        return style==2?2:style==1||style==4?3:1;
+    }
+    static int Legacy(Joy j,int family){
+        if(family!=3)return Hid(j,family==2);
+        // XInput over WinMM exposes the two analog triggers on one axis.
+        int mask=Hid(new Joy{buttons=j.buttons&63,pov=j.pov},true)&~15;
+        return mask|((int)j.buttons&6)|(((int)j.buttons&1)<<3)|(((int)j.buttons&8)>>3)|
+            ((int)j.buttons&768)|((j.buttons&64)!=0?16384:0)|(j.z<26214?64:j.z>39321?128:0);
+    }
+    internal static int Choose(int current,int[] values,int[] old){
+        // A single report supplies the whole chord. Never OR two devices.
+        if(current>=0&&values[current]>0)return current;
+        for(int i=0;i<values.Length;i++)if(values[i]>0&&values[i]!=old[i])return i;
+        if(current>=0&&values[current]>=0)return current;
+        for(int i=0;i<values.Length;i++)if(values[i]>=0)return i;
+        return -1;
     }
     void Poll(object unused){
         if(stopped||Interlocked.Exchange(ref busy,1)!=0)return;
         try{
-            int next=mask>=0?Read(slot,hid):-1;
-            if(next<0){
-                for(int pass=0;pass<2&&next<0;pass++){
-                    bool raw=pass==1;
-                    if(raw&&(style==1||style==4))break;
-                    for(uint n=0;n<(raw?16:4);n++){
-                        next=Read(n,raw);
-                        if(next>=0){hid=raw;slot=n;break;}
-                    }
-                }
+            int now=Environment.TickCount;
+            bool scan=!scanned||unchecked((uint)(now-lastProbe))>=1800;
+            if(scan){
+                ports=SteamPad.Discover(ports);
+                if(stopped){foreach(var p in ports)p.Stop();return;}
+                scanned=true;lastProbe=now;
             }
-            mask=next;
-        }catch(Exception){mask=-1;}
+            for(int i=0;i<4;i++){
+                State x=new State();
+                xslots[i]=(scan||xslots[i])&&XInputGetState((uint)i,out x)==0;
+                sample[i]=xslots[i]?Xbox(x):-1;
+            }
+            sample[4]=sample[21]=-1;
+            bool hasSteam=false;
+            foreach(var port in ports){
+                int at=SteamPad.Sony(port.pid)?21:4;
+                if(at==4)hasSteam=true;
+                int buttons=port.Read(now);
+                if(buttons>=0&&sample[at]<=0)sample[at]=buttons;
+            }
+            waiting=hasSteam&&sample[4]<0;
+            for(int i=0;i<16;i++){
+                if(scan){
+                    Caps cap;
+                    layouts[i]=joyGetDevCapsW((UIntPtr)(uint)i,out cap,(uint)Marshal.SizeOf(typeof(Caps)))==0?Family(cap):0;
+                    hasZ[i]=layouts[i]!=0&&cap.metrics!=null&&(cap.metrics[15]&1)!=0;
+                }
+                sample[5+i]=-1;
+                if(layouts[i]==0)continue;
+                Joy j=new Joy{size=52,flags=255,z=32767,pov=65535};
+                if(joyGetPosEx((uint)i,ref j)!=0){layouts[i]=0;continue;}
+                if(!hasZ[i])j.z=32767;
+                sample[5+i]=Legacy(j,layouts[i]);
+            }
+            if(scan){
+                var names=new System.Collections.Generic.List<string>();
+                for(int i=0;i<sample.Length;i++)if(i==4||sample[i]>=0)names.Add(labels[i]);
+                available=names.ToArray();
+            }
+            string want=preference;
+            selected=want==""?Choose(selected,sample,last):Array.IndexOf(labels,want);
+            Array.Copy(sample,last,last.Length);
+            current=selected<0?"":labels[selected];
+            mask=selected<0?-1:sample[selected];
+        }catch(Exception){mask=-1;current="";}
         finally{
             Interlocked.Exchange(ref busy,0);
-            if(!stopped)try{timer.Change(mask<0?1100:16,Timeout.Infinite);}catch(ObjectDisposedException){}
+            if(!stopped)try{timer.Change(mask<0&&ports.Length==0?480:16,Timeout.Infinite);}catch(ObjectDisposedException){}
         }
     }
-    public void Dispose(){stopped=true;timer.Dispose();}
+    public void Dispose(){stopped=true;timer.Dispose();foreach(var p in ports)p.Stop();}
     internal static bool Check(){
-        return Xbox(new State{keys=32768|64,rt=127})==((1<<8)|65)&&
+        return Marshal.SizeOf(typeof(Caps))==728&&SteamPad.Check()&&Choose(-1,new[]{0,1},new[]{0,0})==1&&
+            Choose(0,new[]{1,2},new[]{1,0})==0&&Choose(1,new[]{2,-1},new[]{0,2})==0&&
+            Legacy(new Joy{buttons=1|16|64,pov=65535,z=32767},3)==(8|32|16384)&&
+            Xbox(new State{keys=32768|64,rt=127})==((1<<8)|65)&&
             Hid(new Joy{buttons=8|8192,pov=9000},false)==(1|8192|32768);
     }
 }

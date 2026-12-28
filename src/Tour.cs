@@ -39,12 +39,13 @@ public sealed partial class Manager {
             new Lesson("tourMore","advanced",tabButtons["combat"],T("tourAdvanced")),
             new Lesson("tourMore","weapon",selectWeapon,T("tourWeapon")),
             new Lesson("tourMore","combo",comboStrip,T("tip")+"\n"+T("shortcutDemo").Replace("{0}",KeyLabel("L3"))),
-            new Lesson("tourMore","studio",studioButton,T("listenHelp")+" "+T("mapHelp")),
+            new Lesson("tourMore","studio",studioButton,T("listenHelp")+" "+T("mapHelp")+"\n"+T("source")+"   ·   "+T("steamHelp")),
             new Lesson("tourMore","paddles",manageRoutes,T("start")+" → "+T("manageMaps")+" → "+T("paddles")+"\n"+T("paddleHelp")),
             new Lesson("tourMore","holdLabel",holdAttack,T("holdHelp")+"\n"+T("mouseHelp")),
             new Lesson("tourMore","chord",chord,T("chordHelp")+"\n"+T("demoNote")),
             new Lesson("tourMore","dive",dive,T("diveHelp")),
             new Lesson("tourMore","wheelSettings",wheelSettings,T("wheelSettings")+" → "+T("wheelChord")+"\n"+T("wheelChordHelp")+"\n"+WheelModeLabel(data.wheelMode)+"   ·   "+WheelHelp(data.wheelMode,Effective(data,14,weapon))),
+            new Lesson("tourMore","itemBar",wheelSettings,T("wheelSettings")+" → "+T("itemBar")+"\n"+T("barHelp")+"\n"+T("freeRight")+" → "+T("applyMap")+" → "+T("save")),
             new Lesson("tourMore","tapDash",dashSettings,T("assistance")+" → "+T("tapDash")+"\n"+T("tourDash").Replace("{0}",data.dashMs.ToString())+"\n"+T("demoNote")),
             new Lesson("tourMore","direction",turnButton,T("dirHelp")+"\n"+T("reviewHelp")),
             new Lesson("tourMore","turnReview",turnButton,T("tryTurn")+" "+T("demoNote")),
@@ -265,7 +266,7 @@ public sealed partial class Manager {
         var before=json.Serialize(data);bool pending=dirty;
         Guide();
         var lessons=Lessons();
-        if(lessons[3].title!="button"||lessons[4].title!="save"||lessons.Length!=25||lessons.Any(x=>x.target==null||x.target.Visibility!=Visibility.Visible))throw new Exception("guide targets");
+        if(lessons[3].title!="button"||lessons[4].title!="save"||lessons.Length!=26||lessons.Any(x=>x.target==null||x.target.Visibility!=Visibility.Visible))throw new Exception("guide targets");
         Action<string> click=name=>ControlsOf<Button>(overlay).Single(c=>c.Name==name).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         RenderTest(dir,"tour-start");
         foreach(string label in new[]{"unbound","paddles","wheelChord","tapDash"}){
@@ -297,7 +298,7 @@ public sealed partial class Manager {
             if(title=="resume")ControlsOf<ComboBox>(overlay).Single(s=>s.Name=="TurnDemo").SelectedIndex=1;
             if(title=="chord")ControlsOf<Slider>(overlay).Single(s=>s.Name=="BufferDemo").Value=85;
             if(title=="paddles"&&(!useDiagram||lessons[i].target!=manageRoutes||manageRoutes.ActualWidth<1))throw new Exception("paddle guide target");
-            if(new[]{"holdLabel","button","save","chord","resume","gameVersion","presets","paddles","tapDash","wheelSettings"}.Contains(title))RenderTest(dir,"tour-"+title);
+            if(new[]{"holdLabel","button","save","chord","resume","gameVersion","presets","paddles","tapDash","wheelSettings","itemBar"}.Contains(title))RenderTest(dir,"tour-"+title);
         }
         tourIndex.SelectedIndex=4;
         ControlsOf<Button>(overlay).Single(b=>b.Name=="FinishBasics").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));

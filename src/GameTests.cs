@@ -222,6 +222,29 @@ public sealed partial class Manager {
                 if(!Adapt(old,s)||!Adapt(old,0)||!MatchButtons(old,Preset("CREATE"),-1))
                     throw new Exception("legacy round trip "+s);
                 Save(Path.Combine(dir,"new-"+g+"-"+IconType(s)+".json"),data);
+                if(s==0||s==1){
+                    var beforeBar=json.Serialize(data);
+                    Action<string> button=id=>ControlsOf<Button>(overlay).Single(x=>x.Name==id).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    OpenWheel();UpdateLayout();button("ItemBar");UpdateLayout();button("BarFree");HidePanel();
+                    if(beforeBar!=json.Serialize(data))throw new Exception("bar cancel");
+                    OpenBar();UpdateLayout();button("BarFree");
+                    RenderTest(dir,"bar-"+g+"-"+s);
+                    button("BarApply");
+                    if(data.itemBar.Count!=1||data.itemBar["ITEM_RIGHT"]!="NONE")throw new Exception("bar shortcut");
+                    string path=Path.Combine(dir,"bar-"+g+"-"+s+".json");Save(path,data);
+                    if(!BarMatches(Read(path).itemBar,data.itemBar)||!RequiresNewInputs(data))throw new Exception("bar save");
+                    data.itemBar["PALLET_UP"]=Effective(data,9);
+                    if(!BarConflicts(data.itemBar,data,-1).Any())throw new Exception("missing dash warning");
+                    data.itemBar["DECIDE"]="E";
+                    if(ValidBar(data.itemBar))throw new Exception("invalid radial function");
+                    data.itemBar=null;UpdateView("tip",false);
+                    InputSource();UpdateLayout();
+                    steamIdle=true;lastPort="";padFrame(-1);
+                    if(s==1)RenderTest(dir,"steam-idle-"+g);
+                    steamIdle=false;lastPort=PadMonitor.Steam;padFrame(2);
+                    if(s==1)RenderTest(dir,"steam-live-"+g);
+                    lastPort="";HidePanel();
+                }
                 if(s==4&&g==0){RenderTest(dir,"xbox");EditSlot(1);RenderTest(dir,"slot");HidePanel();}
                 if(s==0||s==1){
                     if(s==0){Assign(data,14,"UP",-1);Assign(data,40,"CREATE",-1);}

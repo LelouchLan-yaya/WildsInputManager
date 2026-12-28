@@ -93,7 +93,7 @@ public sealed partial class Manager {
             next.holdAttack=data.holdAttack;next.holdItem=data.holdItem;next.holdGather=data.holdGather;
             next.tapDash=data.tapDash;next.dashMs=data.dashMs;
             next.comboBuffer=data.comboBuffer;next.comboMs=data.comboMs;next.diveTrace=data.diveTrace;next.comboTrace=data.comboTrace;next.diveGrace=data.diveGrace;next.diveMs=data.diveMs;next.wheelMs=data.wheelMs;next.mapHoldMs=data.mapHoldMs;
-            next.routes=data.routes;next.turns=data.turns;next.learnTurns=data.learnTurns;
+            next.itemBar=data.itemBar;next.routes=data.routes;next.turns=data.turns;next.learnTurns=data.learnTurns;
             if(next.weapons!=null&&next.weapons.Count>0){
                 next.schema=2;if(next.actions==null)next.actions=new Dictionary<string,string>();
             }

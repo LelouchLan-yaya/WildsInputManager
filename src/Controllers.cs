@@ -164,6 +164,7 @@ public sealed partial class Manager {
             System.Windows.Automation.AutomationProperties.SetName(b,title.Text+" "+hint.Text);
             p.Children.Add(b);
         }
+        p.Children.Add(Caption(T("steamHelp"),"Rim",15));
         if(!required)p.Children.Add(Btn("cancel",HidePanel,false,false));
         PanelFor(p,false,current,true);
     }

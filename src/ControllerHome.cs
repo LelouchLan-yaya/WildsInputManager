@@ -114,7 +114,11 @@ public sealed partial class Manager {
         padHome.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(1.45,GridUnitType.Star)});
         padHome.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(1,GridUnitType.Star),MinWidth=260});
         var stage=new DockPanel{Margin=new Thickness(0,6,12,6)};padHome.Children.Add(stage);
-        deviceLine=CenterLine("",21,"Title");DockTop(stage,deviceLine);
+        var deviceRow=new DockPanel();
+        var source=SmallButton("source",InputSource);
+        source.Name="InputSource";source.Width=126;source.FontSize=14;source.MinHeight=31;
+        Right(deviceRow,source);deviceLine=CenterLine("",20,"Title");
+        deviceLine.VerticalAlignment=VerticalAlignment.Center;deviceRow.Children.Add(deviceLine);DockTop(stage,deviceRow);
         liveLine=CenterLine("",15,"Glow");liveLine.TextWrapping=TextWrapping.Wrap;liveLine.MaxLines=2;DockTop(stage,liveLine);
         var spacer=Filigree();spacer.Margin=new Thickness(9,5,9,1);DockTop(stage,spacer);
         // The combo belongs to the layout, never to the inspected button.
@@ -182,7 +186,7 @@ public sealed partial class Manager {
     }
     void ResumeHome(){
         if(!useDiagram||sandbox||!IsLoaded||WindowState==WindowState.Minimized||overlay.Visibility==Visibility.Visible||monitor!=null)return;
-        padFrame=ObservePad;monitor=new PadMonitor(data.style);
+        padFrame=ObservePad;monitor=NewMonitor();
         padClock=new DispatcherTimer(DispatcherPriority.Background){Interval=TimeSpan.FromMilliseconds(16)};
         padClock.Tick+=(o,e)=>TickPad();padClock.Start();
     }
@@ -217,7 +221,7 @@ public sealed partial class Manager {
     }
     void ObservePad(int mask){
         int was=litMask;litMask=Math.Max(0,mask);Illuminate();
-        liveLine.Text=mask<0?T("noPad"):mask==0?T("padReady"):KeyText(String.Join(" + ",KeysDown(mask).Select(KeyLabel)));
+        liveLine.Text=mask<=0?PadState(mask):KeyText(String.Join(" + ",KeysDown(mask).Select(KeyLabel)));
         if(mask>0&&(mask&~was)!=0&&!fixedChoice&&!inspectedList.IsMouseOver)
             QueueMask(mask);
     }
@@ -330,6 +334,12 @@ public sealed partial class Manager {
                     line.Children.Add(ActionWithOriginal(i));list.Children.Add(line);
                 }
                 if(ids.Length==0)list.Children.Add(Caption("—","Rim"));
+                if(HasBar(data))foreach(var pair in data.itemBar.Where(x=>x.Value==keys[0])){
+                    var edit=SmallButton("itemBar",OpenBar);
+                    edit.Content=BarName(Array.IndexOf(barIds,pair.Key));list.Children.Add(edit);
+                }
+                if(keys[0]==Effective(data,9,weapon)||keys[0]==Effective(data,14,weapon)||WheelMayBlock(keys[0]))
+                    list.Children.Add(SmallButton("itemBar",OpenBar));
             }
         }
         inspected.Children.Add(list);

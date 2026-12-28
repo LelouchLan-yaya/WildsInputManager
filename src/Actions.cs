@@ -197,6 +197,7 @@ public sealed partial class Manager {
                 if(kind==Usage.Conditional)conditional.Add(new[]{a,b});
             }
         }
+        output.AddRange(BarConflicts(plan.itemBar,plan,scope));
         if(WheelMayBlock(current[14])){
             string note=KeyLabel(current[14])+"   "+T("wheel")+"  /  "+T("native");
             note+="\n"+WheelWarning(current[14]);

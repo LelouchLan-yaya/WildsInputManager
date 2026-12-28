@@ -1,7 +1,7 @@
 -- Wilds Input Manager | REFramework Lua 5.4
 -- All changes are transient, on the game's update thread. Never edit UI / keyboard tables.
 local file="WildsInputManager"
-local status={state="waiting",version="0.22.0",comboMs=0,diveMs=0}
+local status={state="waiting",version="0.23.0",comboMs=0,diveMs=0}
 local function report(s,note)
     status.state=s
     status.note=note or ""
@@ -85,9 +85,26 @@ local function validRoutes(c)
     end
 end
 
+-- Only these *named* gamepad functions belong to the open radial menu.
+-- DIRECT, mouse wheel, cancel, confirm and inventory screens stay native.
+local bar={names={}}
+for _,name in ipairs({"ITEM_LEFT","ITEM_RIGHT","BULLET_ITEM_UP","BULLET_ITEM_DOWN",
+                      "PALLET_LEFT","PALLET_RIGHT","PALLET_UP","PALLET_DOWN"}) do
+    bar.names[name]=name
+    if name:find("^PALLET_") then bar.names[name.."_ON"]=name end
+end
+function bar.validate(c)
+    if c.itemBar==nil then c.itemBar={} end
+    assert(type(c.itemBar)=="table","invalid item bar")
+    for name,key in pairs(c.itemBar) do
+        assert(bar.names[name]==name and (key=="NONE" or (index[key] and index[key]>=0 and index[key]<14)),"invalid item bar binding")
+    end
+end
+
 local function parse(c)
     local watch,profiles={},{}
     assert(type(c)=="table","config missing")
+    bar.validate(c)
     assert(c.edition==nil or c.edition=="Wilds" or c.edition=="Ascendance","wrong game edition")
     c.edition=c.edition or "Wilds"
     if c.edition=="Ascendance" then
@@ -1444,7 +1461,9 @@ local function splitDash(c,h,v,keys,ids,s,q)
     local raw,merged=p._Keys,m._Keys
     if not keys or not raw or not merged or math.min(keys:get_size(),raw:get_size(),merged:get_size())<=ids.ITEM_SLIDER_OPEN then return end
     local wheel=keys[ids.ITEM_SLIDER_OPEN]
-    if not wheel or wheel:call("get_On") then return end
+    if not wheel then return end
+    local inWheel=wheel:call("get_On")
+    if inWheel and not (bar.active() and bar.plan.freeDash) then return end
     local function ready(i)
         local k,r,b=keys[i],raw[i],merged[i]
         if k and r and b and k~=r and k~=b and r~=b and not k._IsSealed and not r._IsSealed and not b._IsSealed then return k end
@@ -1467,6 +1486,7 @@ local function splitDash(c,h,v,keys,ids,s,q)
         if down or dash._OffTrigger or dodge._OffTrigger or q then stage("wait",q and "release" or "wait") end
         return
     end
+    q.wheel=q.wheel or inWheel
     q.last,q.frame=now,frame
     local elapsed=(now-q.start)*1000+1e-6
     if down then
@@ -1475,7 +1495,7 @@ local function splitDash(c,h,v,keys,ids,s,q)
         q.run=run
         dashState=q
     elseif q.run then stage("release","wait")
-    elseif elapsed<status.dashMs and (raw[ids.DASH]._OffTrigger or raw[ids.DODGE]._OffTrigger) then
+    elseif not q.wheel and elapsed<status.dashMs and (raw[ids.DASH]._OffTrigger or raw[ids.DODGE]._OffTrigger) then
         stage("wait","press")
         q.tap=true;dashState=q
     else stage("wait","wait") end
@@ -1506,11 +1526,15 @@ local function bufferEdge(args,storage)
     if traceOn() then traceGuard(traceInput,h,v) end
     local keys,ids=v._Keys,st.pad
     if status.wheelMode~="hold" and wheelEdge(c,h,v,keys,ids,storage) then
+        if status.dashMs>0 and bar.active() and bar.plan.freeDash then splitDash(c,h,v,keys,ids,storage,split) end
         if status.comboTrace then finishPair("wheel") end
         if trace.current then trace.current.wheel=true end
         held,wheelTail=nil,nil;return
     end
     if #routes>0 and routeEdge(c,h,v,storage,keys,ids) then
+        if status.dashMs>0 and bar.active() and bar.plan.freeDash and keys[ids.ITEM_SLIDER_OPEN]:call("get_On") then
+            splitDash(c,h,v,keys,ids,storage,split)
+        end
         if status.comboTrace then finishPair("mapping") end
         return
     end
@@ -1657,6 +1681,150 @@ local function beforeHeld(args)
         bufferFailure(restored and err or why)
     end
 end
+-- The HUD dispatches item steps to two dedicated slots. In Wilds, slot
+-- 0 is ITEM_LEFT and slot 1 is ITEM_RIGHT. The physical button is also
+-- used by CANCEL, and by a separate DIRECT action outside the wheel.
+-- Do not write, clone, rebuild or clear the shared UI definition/cache.
+function bar.active()
+    return bar.plan and st and st.done and not previous and cfg.enabled and not halt and not status.barError
+end
+function bar.input()
+    local gui=sdk.get_managed_singleton("app.GUIManager")
+    if not gui or not gui:call("isSliderOpenMode") then return end
+    local m=sdk.get_managed_singleton("app.GameInputManager")
+    if not m or m:call("get_DeviceStyle")~=2 then return end
+    local ui=m:call("get_UIInput")
+    if not ui or ui._SealAll or not ui._GameKeyInfoArray or not ui._Keys then return end
+    return ui
+end
+function bar.fault(err)
+    status.barError=tostring(err):sub(1,180)
+    status.itemBar=nil
+    bar.reportPending=true
+end
+function bar.block(slot)
+    local id=bar.plan.block[slot]
+    if not id then return false end
+    local ui=bar.input()
+    if not ui or ui._Keys:get_size()<=id then return false end
+    local key=ui._Keys[id]
+    return key and (key:call("get_On") or key:call("get_OnTrigger") or key:call("get_Success"))
+end
+function bar.beforeItem(args)
+    if not bar.active() then return end
+    local ok,skip=pcall(bar.block,sdk.to_int64(args[3])&0xffffffff)
+    if not ok then bar.fault(skip)
+    elseif skip then return sdk.PreHookResult.SKIP_ORIGINAL end
+end
+-- Resolve source buttons from the current pad cache. Only use unambiguous
+-- single-button rows. Never observe a previously remapped result as input.
+function bar.sources(ui,plan)
+    local cache=capture(ui)
+    local lookup={}
+    for id=0,ui._Keys:get_size()-1 do
+        local key=cache[id]
+        if key and key>=0 and not plan.reserved[id] and not lookup[key] then lookup[key]=id end
+    end
+    for _,binding in ipairs(plan.steps) do
+        if binding.key then
+            binding.src=assert(lookup[binding.key],"missing radial source")
+        end
+    end
+end
+-- The game's own UI input update produces new per-action success flags
+-- every frame. Only redirect the current pulse. No synthetic game commands,
+-- player input, keyboard rows, cached objects or held-button fields.
+function bar.pulses()
+    local plan=bar.plan
+    local ui=bar.input()
+    if not ui then plan.open=false;return end
+    if not plan.open or frame>=plan.refresh then
+        bar.sources(ui,plan);plan.open=true;plan.refresh=frame+90
+    end
+    local keys=ui._Keys
+    for _,binding in ipairs(plan.steps) do
+        local dest=keys[binding.id]
+        local source=binding.src and keys[binding.src]
+        if not dest or dest._IsSealed or binding.src and (not source or source==dest) then return end
+        local want=false
+        if source and not source._IsSealed then
+            if binding.hold then want=source:call("get_On")
+            else want=source:call("get_OnTrigger") or binding.repeatable and source:call("get_Repeat") or false end
+        end
+        binding.value=want
+    end
+    for _,binding in ipairs(plan.steps) do
+        local key=keys[binding.id]
+        if key:call("get_Success")~=binding.value then key:call("set_Success",binding.value) end
+    end
+end
+function bar.afterInput(ret)
+    if bar.active() and #bar.plan.steps>0 then
+        local ok,err=pcall(bar.pulses)
+        if not ok then bar.fault(err) end
+    end
+    return ret
+end
+function bar.compile(ui)
+    local ids={}
+    for id,name in pairs(enum("app.GUIFunc.TYPE")) do ids[name]=id end
+    local plan={steps={},block={},reserved={},open=false}
+    local slots={ITEM_LEFT=0,ITEM_RIGHT=1}
+    for name,root in pairs(bar.names) do
+        local id=ids[name]
+        if id then plan.reserved[id]=true end
+        local key=cfg.itemBar[root]
+        if key then
+            assert(id and id>=0 and ui._Keys and id<ui._Keys:get_size(),"unknown radial action "..name)
+            if key=="NONE" and slots[name] then
+                plan.block[slots[name]]=id
+            else
+                plan.steps[#plan.steps+1]={id=id,key=index[key],hold=name:sub(-3)=="_ON",repeatable=not name:find("^PALLET_")}
+            end
+        end
+    end
+    -- Preserve a running hold across opening/closing only if the user
+    -- explicitly freed that button and did not re-use it for navigation.
+    local dash=index[status.actions.DASH.physical]
+    local native=capture(ui)
+    if dash and status.actions.DASH.physical~=status.actions.ITEM_SLIDER_OPEN.physical then
+        for name,key in pairs(cfg.itemBar) do
+            if native[ids[name]]==dash and index[key]~=dash then plan.freeDash=true end
+        end
+        for name,code in pairs(bar.names) do
+            local key=cfg.itemBar[code]
+            if key and index[key]==dash or not key and native[ids[name]]==dash then plan.freeDash=false end
+        end
+    end
+    if next(plan.block) and not bar.itemHook then
+        local t=sdk.find_type_definition("app.GUI020006PartsSlider")
+        local method=assert(t and t:get_method("callbackOther"),"no item bar callback")
+        local args=method:get_param_types()
+        assert(#args==4 and args[1]:get_full_name()=="ace.GUIDef.BUTTON_SLOT" and
+            method:get_return_type():get_full_name()=="System.Void","unknown item bar signature")
+        sdk.hook(method,bar.beforeItem,function(ret)return ret end)
+        bar.itemHook=true
+    end
+    if #plan.steps>0 then
+        bar.sources(ui,plan)
+        if not bar.inputHook then
+            local t=sdk.find_type_definition("app.GameInputManager")
+            local method=assert(t and t:get_method("updateUIInput"),"no gamepad UI update")
+            assert(#method:get_param_types()==0 and method:get_return_type():get_full_name()=="System.Void","unknown UI update signature")
+            sdk.hook(method,function()end,bar.afterInput)
+            bar.inputHook=true
+        end
+    end
+    return plan
+end
+function bar.configure(ui)
+    bar.plan,status.itemBar,status.barError,bar.reportPending=nil,nil,nil,false
+    if not cfg.enabled or not next(cfg.itemBar) then return end
+    local ok,plan=pcall(bar.compile,ui)
+    if not ok then bar.fault(plan);return end
+    bar.plan=plan
+    status.itemBar=cfg.itemBar
+end
 local function configureBuffer()
     status.holdAttack,status.holdGather,status.holdItem=false,false,false
     local retryHeld=cfg.holdAttack or cfg.holdGather or cfg.holdItem
@@ -1718,6 +1886,9 @@ end
 local function tick()
     frame=frame+1
     if frame%10==0 and (not st or st.done) then pollConfig() end
+    if bar.reportPending and st and st.done and not previous then
+        bar.reportPending=false;report(status.state,status.barError)
+    end
     if extras and st and st.done and not halt and not previous and not status.bufferError then pollExtras() end
     if pairsLog.dirty and frame%10==0 and os.clock()>=pairsLog.nextWrite then flushPairs() end
     if trace.dirty and frame%10==0 and os.clock()>=trace.nextWrite then flushTrace() end
@@ -1788,6 +1959,7 @@ local function tick()
         if requested then watched=requested;requested=nil end
         previous=nil
         configureBuffer()
+        bar.configure(ui)
         traceGuard(configureTrace)
         if not cfg.enabled then
             st=nil;selected=nil;status.weapon=nil

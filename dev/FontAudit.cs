@@ -109,6 +109,8 @@ public sealed partial class Manager{
       OpenDash();CheckView("tap-dash");HidePanel();
       Studio(false,null,null,true);CheckView("shortcut-list");HidePanel();
       Studio(false,new[]{"R2","EDGE_L"},null,false,null,true);CheckView("paddles");HidePanel();
+      InputSource();CheckView("source");HidePanel();
+      OpenBar();CheckView("itemBar");HidePanel();
       OpenWheel();CheckView("wheel");
       ControlsOf<ComboBox>(overlay).Single(b=>b.Name=="WheelKey").SelectedIndex=0;
       CheckView("wheel-changes");
